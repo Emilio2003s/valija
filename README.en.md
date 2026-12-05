@@ -9,7 +9,6 @@ Valija is a desktop app with two modes:
 - **Receive**: a newsroom, NGO or an institution's whistleblowing channel creates its mailbox with one click. The mailbox is a Tor onion service that lives on its own computer. There is no server to rent or maintain.
 - **Send**: a source pastes the mailbox address, checks it is the real one and sends documents. Valija checks their computer, cleans the files, encrypts them and sends them over Tor. The source gets a 7-word codename to read replies, without creating any account.
 
-<p align="center"><img src="docs/screenshots/en-1-home.png" width="720" alt="Valija home screen: send or receive documents"></p>
 
 ## Why
 
@@ -30,10 +29,6 @@ Sources are rarely exposed by encryption. They are exposed by everything around 
 4. Choose files. Valija removes hidden data (GPS, author, device, PDF and Office history) and can rename them "archivo-1", "archivo-2"…
 5. Click "Seal and send" and write down your **codename**. Use it later to read replies, from any computer with Valija.
 
-<p align="center">
-<img src="docs/screenshots/en-2-code.png" width="360" alt="Checking the verification code">
-<img src="docs/screenshots/en-3-phrase.png" width="360" alt="Codename on a luggage tag">
-</p>
 
 ## Inside
 

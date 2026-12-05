@@ -9,7 +9,6 @@ Valija es una app de escritorio con dos modos:
 - **Recibir**: una redacción, una ONG o el canal de denuncias de una institución crea su buzón con un clic. El buzón es un servicio onion de Tor que vive en su propio equipo. No hay servidor que contratar ni que mantener.
 - **Enviar**: una fuente pega la dirección del buzón, comprueba que es el verdadero y envía documentos. Valija revisa su equipo, limpia los archivos, los cifra y los envía por Tor. La fuente recibe una frase en clave de 7 palabras para leer las respuestas, sin crear ninguna cuenta.
 
-<p align="center"><img src="docs/screenshots/es-1-inicio.png" width="720" alt="Pantalla de inicio de Valija: enviar o recibir documentos"></p>
 
 ## Por qué
 
@@ -30,10 +29,6 @@ A una fuente casi nunca la delata el cifrado. La delata lo que rodea al envío: 
 4. Elige los archivos. Valija quita los datos ocultos (GPS, autor, aparato, historial de PDF y Office) y puede cambiar los nombres por «archivo-1», «archivo-2»…
 5. Pulsa «Sellar y enviar» y anota su **frase en clave**. Con ella lee las respuestas más tarde, desde cualquier equipo con Valija.
 
-<p align="center">
-<img src="docs/screenshots/es-2-codigo.png" width="360" alt="Comprobación del código de verificación">
-<img src="docs/screenshots/es-3-frase.png" width="360" alt="Frase en clave en una etiqueta de equipaje">
-</p>
 
 ## Qué hay dentro
 
