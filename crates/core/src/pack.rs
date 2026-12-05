@@ -68,6 +68,40 @@ pub fn safe_name(name: &str) -> String {
 }
 
 impl Package {
+    /// Writes the message and the files into `dir`, which must exist. Names were
+    /// already reduced to one safe component by [`Package::decode`]; here they are
+    /// also made unique, and nothing that is already on disk is ever overwritten.
+    pub fn write_to(&self, dir: &std::path::Path) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut taken = std::collections::HashSet::new();
+        let mut put = |name: &str, bytes: &[u8]| -> std::io::Result<()> {
+            let (stem, ext) = match name.rfind('.') {
+                Some(i) if i > 0 => (&name[..i], &name[i..]),
+                _ => (name, ""),
+            };
+            let mut n = 1;
+            loop {
+                let candidate = if n == 1 { name.to_string() } else { format!("{stem}-{n}{ext}") };
+                n += 1;
+                if !taken.insert(candidate.clone()) {
+                    continue;
+                }
+                match std::fs::OpenOptions::new().write(true).create_new(true).open(dir.join(&candidate)) {
+                    Ok(mut f) => return f.write_all(bytes),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => return Err(e),
+                }
+            }
+        };
+        if !self.message.trim().is_empty() {
+            put("mensaje.txt", self.message.as_bytes())?;
+        }
+        for f in &self.files {
+            put(&safe_name(&f.name), &f.bytes)?;
+        }
+        Ok(())
+    }
+
     pub fn encode(&self) -> Result<Vec<u8>> {
         let header = Header {
             v: 1,
@@ -143,6 +177,8 @@ mod tests {
         assert_eq!(safe_name("C:\\Users\\maria\\informe.docx"), "informe.docx");
         assert_eq!(safe_name(".bashrc"), "bashrc");
         assert_eq!(safe_name(""), "archivo");
+        assert_eq!(safe_name(".."), "archivo");
+        assert_eq!(safe_name("/"), "archivo");
         assert_eq!(safe_name("a\u{0}b<c>.txt"), "abc.txt");
     }
 
@@ -156,5 +192,31 @@ mod tests {
         p.extend_from_slice(h);
         p.resize(1000, 0);
         assert!(Package::decode(&p).is_err());
+    }
+
+    #[test]
+    fn write_to_never_overwrites() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.pdf"), b"mine").unwrap();
+        let p = Package {
+            message: "hola".into(),
+            files: vec![
+                PackedFile { name: "mensaje.txt".into(), bytes: b"x".to_vec() },
+                PackedFile { name: "a.pdf".into(), bytes: b"1".to_vec() },
+                PackedFile { name: "a.pdf".into(), bytes: b"2".to_vec() },
+                PackedFile { name: "../../a.pdf".into(), bytes: b"3".to_vec() },
+            ],
+            reply_to: None,
+        };
+        let p = Package::decode(&p.encode().unwrap()).unwrap();
+        p.write_to(dir.path()).unwrap();
+        let read = |n: &str| std::fs::read(dir.path().join(n)).unwrap();
+        assert_eq!(read("a.pdf"), b"mine");
+        assert_eq!(read("mensaje.txt"), b"hola");
+        assert_eq!(read("mensaje-2.txt"), b"x");
+        assert_eq!(read("a-2.pdf"), b"1");
+        assert_eq!(read("a-3.pdf"), b"2");
+        assert_eq!(read("a-4.pdf"), b"3");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 6);
     }
 }

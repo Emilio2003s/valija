@@ -10,6 +10,7 @@
 
 pub mod codename;
 pub mod crypto;
+pub mod device;
 pub mod mailbox;
 pub mod pack;
 pub mod prepare;
