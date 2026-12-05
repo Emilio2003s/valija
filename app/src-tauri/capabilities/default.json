@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Only the file and folder pickers. Files are read and written by the Rust side.",
+  "windows": ["main"],
+  "permissions": ["core:default", "dialog:allow-open"]
+}

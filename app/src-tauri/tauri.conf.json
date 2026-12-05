@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Valija",
+  "version": "0.1.0",
+  "identifier": "org.valija.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5175",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Valija",
+        "width": 900,
+        "height": 820,
+        "minWidth": 420,
+        "minHeight": 560,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "From source to newsroom: no servers, no accounts, no traces.",
+    "longDescription": "Valija lets a newsroom or organisation run its own onion mailbox from a desktop app, and lets a source send cleaned, encrypted documents to it over Tor, with a codename to read replies. No servers, no accounts.",
+    "license": "MIT OR Apache-2.0",
+    "copyright": "Valija contributors",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

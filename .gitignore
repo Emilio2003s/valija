@@ -4,3 +4,4 @@ node_modules/
 /app/src/wasm/
 .DS_Store
 /dist/
+/app/src-tauri/gen/

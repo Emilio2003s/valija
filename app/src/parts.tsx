@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { onTor, type TorProgress } from "./api";
+import type { Strings } from "./i18n";
+
+/** The wax seal: drawn once, stamped when a package is sealed. */
+export function Seal({ stamped, size = 120 }: { stamped: boolean; size?: number }) {
+  return (
+    <svg className={`seal ${stamped ? "is-stamped" : ""}`} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+      <path
+        d="M60 6c6 0 9 5 15 6s11-3 16 1 3 10 7 15 10 6 11 12-4 10-3 16 6 10 3 15-9 6-12 11-2 11-8 14-11-1-17 1-9 7-16 7-10-5-16-7-12 2-17-1-4-10-8-14-10-5-12-11 3-10 3-16-6-10-3-15 9-6 12-11 2-11 8-14 11 1 17-1 9-7 16-7z"
+        fill="var(--wax)"
+      />
+      <circle cx="60" cy="60" r="34" fill="none" stroke="rgb(0 0 0 / 0.22)" strokeWidth="3" />
+      <path d="M44 46 L60 78 L76 46" fill="none" stroke="rgb(255 255 255 / 0.85)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The codename, written on a luggage tag. */
+export function Tag({ phrase }: { phrase: string }) {
+  return (
+    <div className="tag" role="group">
+      <span className="tag-eyelet" aria-hidden="true" />
+      <ol className="tag-words">
+        {phrase.split(" ").map((w, i) => (
+          <li key={i}>{w}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** Tor connection progress, reported by Arti while it bootstraps. */
+export function TorBar({ role, t }: { role: TorProgress["role"]; t: Strings }) {
+  const [p, setP] = useState<TorProgress | null>(null);
+  useEffect(() => {
+    const un = onTor((x) => x.role === role && setP(x));
+    return () => {
+      un.then((f) => f());
+    };
+  }, [role]);
+  const pct = Math.round((p?.frac ?? 0) * 100);
+  return (
+    <div className="torbar" role="status" aria-live="polite">
+      <div className="torbar-track">
+        <div className="torbar-fill" style={{ width: `${Math.max(pct, 4)}%` }} />
+      </div>
+      <span className="torbar-label">
+        {p?.blocked ? t.torBlocked : `${role === "mailbox" ? t.opening : t.connecting} ${pct}%`}
+      </span>
+    </div>
+  );
+}
+
+export function Steps({ labels, at }: { labels: string[]; at: number }) {
+  return (
+    <ol className="steps" aria-label="progress">
+      {labels.map((l, i) => (
+        <li key={l} className={i === at ? "is-now" : i < at ? "is-done" : ""} aria-current={i === at ? "step" : undefined}>
+          <span className="steps-n">{i + 1}</span>
+          <span className="steps-l">{l}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function Copy({ text, t }: { text: string; t: Strings }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-small"
+      onClick={() => {
+        navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? t.copied : t.copy}
+    </button>
+  );
+}
+
+export const kb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
