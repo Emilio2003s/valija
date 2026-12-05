@@ -1,0 +1,79 @@
+# Valija
+
+**From source to newsroom: no servers, no accounts, no traces.**
+
+*[Español](README.md)*
+
+Valija is a desktop app with two modes:
+
+- **Receive**: a newsroom, NGO or an institution's whistleblowing channel creates its mailbox with one click. The mailbox is a Tor onion service that lives on its own computer. There is no server to rent or maintain.
+- **Send**: a source pastes the mailbox address, checks it is the real one and sends documents. Valija checks their computer, cleans the files, encrypts them and sends them over Tor. The source gets a 7-word codename to read replies, without creating any account.
+
+<p align="center"><img src="docs/screenshots/en-1-home.png" width="720" alt="Valija home screen: send or receive documents"></p>
+
+## Why
+
+Sources are rarely exposed by encryption. They are exposed by everything around the submission: the work computer, file metadata, a folder that syncs itself to the cloud, a fake mailbox posing as the outlet. And the tools that protect well, like SecureDrop or GlobaLeaks, need servers a small newsroom cannot run.
+
+## How it works
+
+**The newsroom**
+1. Open Valija → "I want to receive documents" → enter the name sources will see and a passphrase.
+2. Click "Open the mailbox". In a minute or two you get an `.onion` **address** and a 5-word **verification code**.
+3. Publish both on your website and social media.
+4. Submissions appear in the inbox. Unlock them with your passphrase, save them to a folder and, if you want, reply.
+
+**The source**
+1. Open Valija → "I want to send documents" → paste the address.
+2. Compare the verification code with the one the outlet published. If it differs, send nothing.
+3. Valija checks the computer: it warns if a company manages it or if the file is in a cloud folder.
+4. Choose files. Valija removes hidden data (GPS, author, device, PDF and Office history) and can rename them "archivo-1", "archivo-2"…
+5. Click "Seal and send" and write down your **codename**. Use it later to read replies, from any computer with Valija.
+
+<p align="center">
+<img src="docs/screenshots/en-2-code.png" width="360" alt="Checking the verification code">
+<img src="docs/screenshots/en-3-phrase.png" width="360" alt="Codename on a luggage tag">
+</p>
+
+## Inside
+
+| | |
+|---|---|
+| Network | Built-in Tor ([Arti](https://gitlab.torproject.org/tpo/core/arti) 0.49, Rust). The mailbox is a v3 onion service. |
+| Encryption | [age](https://age-encryption.org) to a **hybrid post-quantum** recipient (ML-KEM-768 + X25519). Also on the mailbox's disk. |
+| Size | Packages padded to fixed sizes (64 KiB × 4ᵏ) and exact-size frames on the wire. |
+| Cleaning | [Sin Rastro](https://github.com/Emilio2003s/sinrastro): metadata in JPEG, PNG, WebP, GIF, PDF, Office, OpenDocument, MP4, MOV, M4A and MP3. |
+| Codename | 7 words from the Spanish BIP-39 list (77 bits) → Argon2id → reply key. |
+| Verification | 5 words derived from the onion address and the mailbox key. |
+
+What it protects against and what it does not, in plain words: **[THREAT-MODEL.md](THREAT-MODEL.md)**.
+
+## Status
+
+Phase-1 prototype for [#cryptograFREE](https://cryptografree.org/). Working and tested:
+
+- onion mailbox, sending and replies over the **real Tor network** (`scripts/tor-e2e.sh`)
+- sending stops if the verification code does not match
+- cleaning checked with exiftool (`scripts/local-e2e.sh`)
+- warnings for managed computers and cloud folders
+- desktop app in Spanish and English
+
+Plan to the MVP (10 Feb 2027): relays for mailboxes that cannot stay online, Snowflake and obfs4 bridges, "suitcase mode" (steganography), trace wiping, randomly delayed sending, a Tor Browser page and a reproducible bootable USB.
+
+## Build
+
+Needs Rust (version pinned in `rust-toolchain.toml`) and Node 22. Valija uses the Sin Rastro core: clone both repositories side by side.
+
+```bash
+git clone https://github.com/Emilio2003s/sinrastro
+git clone https://github.com/Emilio2003s/valija
+cd valija
+cargo test -p valija-core -p valija-net -p valija-cli
+scripts/local-e2e.sh                       # no Tor, seconds
+scripts/tor-e2e.sh                         # over the real Tor network, a few minutes
+cd app && npm ci && npx tauri build        # desktop app
+```
+
+## License
+
+MIT or Apache-2.0, at your option. See [NOTICE.md](NOTICE.md).
