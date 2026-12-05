@@ -1,0 +1,6 @@
+/target/
+node_modules/
+/app/dist/
+/app/src/wasm/
+.DS_Store
+/dist/
