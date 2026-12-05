@@ -6,13 +6,14 @@ name: release
 on:
   push:
     tags: ["v*"]
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+permissions: {}
 
 jobs:
   desktop:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +56,10 @@ jobs:
         with: { name: "${{ matrix.name }}", path: out/* }
 
   reproducible:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -67,15 +72,21 @@ jobs:
 
   publish:
     needs: [desktop, reproducible]
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with: { path: files, merge-multiple: true }
       - run: cd files && rm -f SHA256SUMS && sha256sum * | tee SHA256SUMS
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: files/*
-          body: |
-            Check a download before you open it:
-            `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify FILE --repo ${{ github.repository }}`.
-            The command-line tool, WebAssembly core and extension rebuild byte for byte with `scripts/reproducible-build.sh`.
+      - name: Publish the release with the GitHub CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Check a download before you open it:
+          `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify FILE --repo ${{ github.repository }}`.
+          The command-line tool, WebAssembly core and extension rebuild byte for byte with `scripts/reproducible-build.sh`.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" files/* --title "Sin Rastro $GITHUB_REF_NAME" --notes-file notes.md
