@@ -1,0 +1,17 @@
+# scripts/tor-e2e.sh · 2026-12-05 18:39 -05 · macOS 27.2 arm64 · Arti 0.49
+Buzón «Diario de Prueba» creado en <tmp>/buzon
+Ábrelo con: valija buzon abrir --dir <tmp>/buzon
+mailbox: mjx6zrp7vs4ehnxxyklyp5mzfktsow4snqdf5nqrlmokoijgk6r6qkid.onion  code: turismo-trozo-virtud-frase-regalo  (after 39s)
+LIMPIO photo.jpg: 16 dato(s) quitado(s)
+LIMPIO document.pdf: 7 dato(s) quitado(s)
+Conectando a Tor…
+BUZON «Diario de Prueba» · código de verificación: turismo-trozo-virtud-frase-regalo
+CODIGO OK: coincide con el publicado
+ENVIADO 131072 bytes por Tor
+FRASE leche gamba goloso negocio enfado sauna rezar
+Guarda esta frase en clave: es la única forma de leer las respuestas.
+ENVIO f7450bb87046359b01f7c8d0c08ecb7b · 2 archivo(s) · admite respuesta
+  Mensaje: Prueba por Tor
+Respuesta guardada. La fuente la verá con su frase en clave.
+RESPUESTA Recibido por Tor
+PASS: end to end over the Tor network
