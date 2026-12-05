@@ -1,0 +1,15 @@
+[package]
+name = "sinrastro-cli"
+description = "Command-line interface for Sin Rastro."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "sinrastro"
+path = "src/main.rs"
+
+[dependencies]
+sinrastro-core = { path = "../core" }
+serde_json = "1"
