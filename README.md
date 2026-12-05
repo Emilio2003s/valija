@@ -67,7 +67,7 @@ Cada versión se compila en GitHub Actions a partir de un commit público. Junto
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify Sin.Rastro_0.1.0_x64-setup.exe --repo OWNER/sinrastro
+gh attestation verify Sin.Rastro_0.1.0_x64-setup.exe --repo Emilio2003s/sinrastro
 ```
 
 **Compilación reproducible.** La herramienta de línea de comandos, el motor WebAssembly y la extensión salen idénticos byte a byte en cualquier máquina con el mismo sistema: versión de Rust fijada (`rust-toolchain.toml`), dependencias fijadas (`Cargo.lock`, `--locked`), sin rutas absolutas y con fechas fijas. Compruébalo tú:

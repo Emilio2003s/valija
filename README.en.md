@@ -67,7 +67,7 @@ Every release is built by GitHub Actions from a public commit. Each file is publ
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify Sin.Rastro_0.1.0_x64-setup.exe --repo OWNER/sinrastro
+gh attestation verify Sin.Rastro_0.1.0_x64-setup.exe --repo Emilio2003s/sinrastro
 ```
 
 **Reproducible build.** The command-line tool, the WebAssembly engine and the extension come out byte-for-byte identical on any machine with the same OS: pinned Rust version (`rust-toolchain.toml`), pinned dependencies (`Cargo.lock`, `--locked`), no absolute paths and fixed timestamps. Check it yourself:
