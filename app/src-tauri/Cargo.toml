@@ -10,7 +10,7 @@ repository.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["macos-private-api"] }
 tauri-plugin-dialog = "2"
 valija-core = { path = "../../crates/core" }
 valija-net = { path = "../../crates/net" }

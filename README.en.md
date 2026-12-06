@@ -30,6 +30,12 @@ Sources are rarely exposed by encryption. They are exposed by everything around 
 5. Click "Seal and send" and write down your **codename**. Use it later to read replies, from any computer with Valija.
 
 
+| Home | Send | Newsroom mailbox |
+|---|---|---|
+| ![Home](docs/screenshots/es-1-inicio.png) | ![Send](docs/screenshots/es-2-enviar.png) | ![Mailbox](docs/screenshots/es-3-buzon.png) |
+
+Screenshots show the Spanish interface; switch to English with the ES/EN control.
+
 ## Inside
 
 | | |

@@ -2,6 +2,13 @@ export type Lang = "es" | "en";
 
 const es = {
   tagline: "De la fuente a la redacción, sin dejar rastro.",
+  navSource: "Fuente",
+  navNewsroom: "Redacción",
+  navSend: "Enviar documentos",
+  navReplies: "Leer respuestas",
+  navBox: "Buzón",
+  welcome: "Bienvenido a Valija",
+  footTor: "Todo sale por Tor. Sin cuentas ni servidores.",
   roleSend: "Quiero enviar documentos",
   roleSendHint: "A un medio, una ONG o un canal de denuncias que te dio su dirección de Valija.",
   roleReceive: "Quiero recibir documentos",
@@ -122,6 +129,13 @@ export type Strings = typeof es;
 
 const en: Strings = {
   tagline: "From source to newsroom, without a trace.",
+  navSource: "Source",
+  navNewsroom: "Newsroom",
+  navSend: "Send documents",
+  navReplies: "Read replies",
+  navBox: "Mailbox",
+  welcome: "Welcome to Valija",
+  footTor: "Everything goes through Tor. No accounts, no servers.",
   roleSend: "I want to send documents",
   roleSendHint: "To a news outlet, NGO or reporting channel that gave you its Valija address.",
   roleReceive: "I want to receive documents",

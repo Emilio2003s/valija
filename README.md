@@ -30,6 +30,10 @@ A una fuente casi nunca la delata el cifrado. La delata lo que rodea al envío: 
 5. Pulsa «Sellar y enviar» y anota su **frase en clave**. Con ella lee las respuestas más tarde, desde cualquier equipo con Valija.
 
 
+| Inicio | Enviar | Buzón de la redacción |
+|---|---|---|
+| ![Inicio](docs/screenshots/es-1-inicio.png) | ![Enviar](docs/screenshots/es-2-enviar.png) | ![Buzón](docs/screenshots/es-3-buzon.png) |
+
 ## Qué hay dentro
 
 | | |

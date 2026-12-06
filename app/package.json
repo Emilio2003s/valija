@@ -10,9 +10,6 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.2.0",
-    "@fontsource/atkinson-hyperlegible": "^5.3.0",
-    "@fontsource/jetbrains-mono": "^5.2.0",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "react": "^19.3.1",
