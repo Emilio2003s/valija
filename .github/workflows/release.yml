@@ -43,7 +43,9 @@ jobs:
         run: |
           cargo build --locked --release -p valija-cli ${{ matrix.args }}
           mkdir -p out
-          bin=$(ls target/*/release/valija target/release/valija target/release/valija.exe target/*/release/valija.exe 2>/dev/null | head -1)
+          # ls fails on the paths that do not exist; the shell runs with -e and pipefail.
+          bin=$(ls target/*/release/valija target/release/valija target/release/valija.exe target/*/release/valija.exe 2>/dev/null | head -1 || true)
+          [ -n "$bin" ] || { echo "valija binary not found"; exit 1; }
           cp "$bin" "out/valija-cli-${{ matrix.name }}$( [ "${{ runner.os }}" = Windows ] && echo .exe )"
           find target -path '*/release/bundle/*' -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} out/ \;
           # Asset names without spaces, so GitHub does not rename them and SHA256SUMS still matches.
