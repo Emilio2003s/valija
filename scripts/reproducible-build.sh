@@ -13,7 +13,7 @@ OUT="${1:-dist}"
 mkdir -p "$OUT"
 
 cargo build --locked --release -p sinrastro-cli
-cp "target/release/sinrastro$( [ "${OS:-}" = Windows_NT ] && echo .exe )" "$OUT/"
+cp "${CARGO_TARGET_DIR:-target}/release/sinrastro$( [ "${OS:-}" = Windows_NT ] && echo .exe )" "$OUT/"
 
 scripts/build-wasm.sh >/dev/null
 cp app/src/wasm/sinrastro_wasm_bg.wasm "$OUT/"

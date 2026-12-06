@@ -10,7 +10,7 @@ jobs:
     name: tests + independent metadata check (exiftool, ffmpeg, LibreOffice)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - run: rustup show active-toolchain
       - name: Unit and fixture tests
         run: cargo test --locked -p sinrastro-core -p sinrastro-cli
@@ -32,14 +32,14 @@ jobs:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - run: cargo test --locked -p sinrastro-core -p sinrastro-cli
 
   extension:
     name: browser extension end-to-end (Chromium)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - run: scripts/build-wasm.sh
       - working-directory: extension/test
@@ -52,8 +52,8 @@ jobs:
     name: desktop app type-check and web build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
       - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - run: scripts/build-wasm.sh
@@ -64,9 +64,9 @@ jobs:
     name: two independent builds give the same bytes
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with: { path: one }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with: { path: two }
       - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - run: cd one && scripts/reproducible-build.sh

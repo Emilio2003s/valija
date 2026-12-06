@@ -67,16 +67,16 @@ Cada versión se compila en GitHub Actions a partir de un commit público. Junto
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify Sin.Rastro_0.1.0_x64-setup.exe --repo Emilio2003s/sinrastro
+gh attestation verify Sin-Rastro_0.1.0_x64-setup.exe --repo Emilio2003s/sinrastro
 ```
 
-**Compilación reproducible.** La herramienta de línea de comandos, el motor WebAssembly y la extensión salen idénticos byte a byte en cualquier máquina con el mismo sistema: versión de Rust fijada (`rust-toolchain.toml`), dependencias fijadas (`Cargo.lock`, `--locked`), sin rutas absolutas y con fechas fijas. Compruébalo tú:
+**Compilación reproducible.** La herramienta de línea de comandos, el motor WebAssembly y la extensión salen idénticos byte a byte en cualquier máquina Linux: versión de Rust fijada (`rust-toolchain.toml`), dependencias fijadas (`Cargo.lock`, `--locked`), sin rutas absolutas y con fechas fijas. Compruébalo tú:
 
 ```bash
 scripts/reproducible-build.sh    # imprime los SHA-256; compáralos con los publicados
 ```
 
-La integración continua compila dos veces en carpetas distintas y falla si un solo byte cambia.
+La integración continua compila dos veces en carpetas distintas y falla si un solo byte cambia. En macOS y Windows el enlazador añade identificadores propios, así que allí no prometemos los mismos bytes; para esas descargas vale la atestación de procedencia.
 
 ## Compilar
 
@@ -86,13 +86,15 @@ Requisitos: Rust (la versión se instala sola con `rustup`), Node 22, `wasm-bind
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 scripts/build-wasm.sh                      # motor WebAssembly para la app y la extensión
 cargo test -p sinrastro-core -p sinrastro-cli
-cd app && npm ci && npx tauri dev          # app de escritorio en modo desarrollo
-cd app && npx tauri build                  # instaladores
+cargo install --path crates/cli --locked    # instala el comando sinrastro
+cd app && npm ci
+npx tauri dev                              # app de escritorio en modo desarrollo
+npx tauri build                            # instaladores
 ```
 
-Extensión: tras `scripts/build-wasm.sh`, carga la carpeta `extension/` como «extensión sin empaquetar» (Chrome: `chrome://extensions` → Modo desarrollador). Pruebas: `cd extension/test && npm ci && npm test`.
+Extensión: tras `scripts/build-wasm.sh`, carga la carpeta `extension/` como «extensión sin empaquetar» (Chrome: `chrome://extensions` → Modo desarrollador). Pruebas: `cd extension/test && npm ci && npx playwright install chromium && npm test`.
 
-Verificación independiente (necesita exiftool, ffmpeg, LibreOffice y poppler):
+Verificación independiente (necesita exiftool, ffmpeg, LibreOffice, poppler y `pip install pillow python-docx openpyxl python-pptx`):
 
 ```bash
 cargo build -p sinrastro-cli && python3 scripts/verify.py

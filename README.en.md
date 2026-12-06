@@ -67,16 +67,16 @@ Every release is built by GitHub Actions from a public commit. Each file is publ
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-gh attestation verify Sin.Rastro_0.1.0_x64-setup.exe --repo Emilio2003s/sinrastro
+gh attestation verify Sin-Rastro_0.1.0_x64-setup.exe --repo Emilio2003s/sinrastro
 ```
 
-**Reproducible build.** The command-line tool, the WebAssembly engine and the extension come out byte-for-byte identical on any machine with the same OS: pinned Rust version (`rust-toolchain.toml`), pinned dependencies (`Cargo.lock`, `--locked`), no absolute paths and fixed timestamps. Check it yourself:
+**Reproducible build.** The command-line tool, the WebAssembly engine and the extension come out byte-for-byte identical on any Linux machine: pinned Rust version (`rust-toolchain.toml`), pinned dependencies (`Cargo.lock`, `--locked`), no absolute paths and fixed timestamps. Check it yourself:
 
 ```bash
 scripts/reproducible-build.sh    # prints SHA-256 sums; compare with the published ones
 ```
 
-Continuous integration builds twice in different folders and fails if a single byte differs.
+Continuous integration builds twice in different folders and fails if a single byte differs. On macOS and Windows the linker adds its own identifiers, so we do not promise identical bytes there; for those downloads, rely on the provenance attestation.
 
 ## Build
 
@@ -86,13 +86,15 @@ Requirements: Rust (`rustup` installs the right version), Node 22, `wasm-bindgen
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 scripts/build-wasm.sh                      # WebAssembly engine for the app and the extension
 cargo test -p sinrastro-core -p sinrastro-cli
-cd app && npm ci && npx tauri dev          # desktop app in development mode
-cd app && npx tauri build                  # installers
+cargo install --path crates/cli --locked    # installs the sinrastro command
+cd app && npm ci
+npx tauri dev                              # desktop app in development mode
+npx tauri build                            # installers
 ```
 
-Extension: after `scripts/build-wasm.sh`, load the `extension/` folder as an unpacked extension (Chrome: `chrome://extensions` → Developer mode). Tests: `cd extension/test && npm ci && npm test`.
+Extension: after `scripts/build-wasm.sh`, load the `extension/` folder as an unpacked extension (Chrome: `chrome://extensions` → Developer mode). Tests: `cd extension/test && npm ci && npx playwright install chromium && npm test`.
 
-Independent verification (needs exiftool, ffmpeg, LibreOffice and poppler):
+Independent verification (needs exiftool, ffmpeg, LibreOffice, poppler and `pip install pillow python-docx openpyxl python-pptx`):
 
 ```bash
 cargo build -p sinrastro-cli && python3 scripts/verify.py
