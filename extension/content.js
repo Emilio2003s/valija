@@ -70,27 +70,70 @@
     return dt;
   }
 
+  // Shadow roots, open or closed (content scripts may look inside closed ones).
+  const shadowOf = (el) => {
+    if (!(el instanceof Element)) return null;
+    try {
+      return api.dom?.openOrClosedShadowRoot?.(el) ?? el.openOrClosedShadowRoot?.() ?? el.shadowRoot ?? null;
+    } catch {
+      return null;
+    }
+  };
+  // From the outermost element the event shows us, go down through shadow roots.
+  const deepest = (el, pick) => {
+    for (let root = shadowOf(el), i = 0; root && i < 32; root = shadowOf(el), i++) {
+      const inner = pick(root);
+      if (!inner || inner === el) break;
+      el = inner;
+    }
+    return el;
+  };
+
+  // Everything is caught on `window` in the capture phase. This script runs at
+  // document_start, before any page script, so its listeners are the first to run.
+  const armed = new WeakSet();
+  const arm = (root) => {
+    if (!root || armed.has(root)) return;
+    armed.add(root);
+    // `change` is not composed: inside a shadow root it never reaches `window`.
+    // Listeners added to a node the event has not reached yet still run for it.
+    root.addEventListener("input", onInputEvent, true);
+    root.addEventListener("change", onInputEvent, true);
+  };
+
   // <input type="file">: hold the page's input/change events, clean, then replay them.
-  const onInputEvent = async (e) => {
-    const el = e.target;
-    if (!enabled || ours.has(e) || !(el instanceof HTMLInputElement) || el.type !== "file" || !el.files?.length) return;
+  async function onInputEvent(e) {
+    if (!enabled || ours.has(e)) return;
+    const path = e.composedPath();
+    for (const n of path) if (n instanceof ShadowRoot) arm(n);
+    const el = path[0];
+    if (!(el instanceof HTMLInputElement) || el.type !== "file") {
+      // A file input inside a closed shadow root shows up here as its host. Its
+      // `input` event (a plain Event, not an InputEvent) comes first: arm the root.
+      if (e.type === "input" && !(e instanceof InputEvent)) arm(shadowOf(el));
+      return;
+    }
+    if (!el.files?.length && !busy.has(el)) return;
     e.stopImmediatePropagation();
     if (e.type === "input" || busy.has(el)) return; // "change" does the work
     busy.add(el);
+    const picked = [...el.files];
+    let out = picked;
     try {
-      const { out, changed } = await cleanFiles([...el.files]);
-      if (changed) el.files = fileList(out).files;
+      el.files = fileList([]).files; // the page can't read the original while it is being cleaned
+      ({ out } = await cleanFiles(picked));
     } finally {
+      el.files = fileList(out).files;
       busy.delete(el);
       for (const type of ["input", "change"]) {
-        const ev = new Event(type, { bubbles: true });
+        const ev = new Event(type, { bubbles: true, composed: type === "input" });
         ours.add(ev);
         el.dispatchEvent(ev);
       }
     }
-  };
-  document.addEventListener("input", onInputEvent, true);
-  document.addEventListener("change", onInputEvent, true);
+  }
+  window.addEventListener("input", onInputEvent, true);
+  window.addEventListener("change", onInputEvent, true);
 
   // Drag and drop onto the page.
   window.addEventListener(
@@ -99,7 +142,7 @@
       if (!enabled || ours.has(e) || !e.dataTransfer?.files?.length) return;
       e.stopImmediatePropagation();
       e.preventDefault();
-      const target = e.target;
+      const target = deepest(e.composedPath()[0], (r) => r.elementFromPoint(e.clientX, e.clientY));
       const { out } = await cleanFiles([...e.dataTransfer.files]);
       const ev = new DragEvent("drop", {
         bubbles: true,
@@ -109,6 +152,27 @@
         clientY: e.clientY,
         dataTransfer: fileList(out),
       });
+      ours.add(ev);
+      target.dispatchEvent(ev);
+    },
+    true,
+  );
+
+  // Pasting files (a screenshot, a photo copied in the file manager).
+  window.addEventListener(
+    "paste",
+    async (e) => {
+      if (!enabled || ours.has(e) || !e.clipboardData?.files?.length) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      const cd = e.clipboardData; // only readable during this event: copy it now
+      const files = [...cd.files];
+      const extra = [...cd.types].filter((t) => t !== "Files").map((t) => [t, cd.getData(t)]);
+      const target = deepest(e.composedPath()[0], (r) => r.activeElement);
+      const { out } = await cleanFiles(files);
+      const dt = fileList(out);
+      for (const [t, v] of extra) dt.setData(t, v);
+      const ev = new ClipboardEvent("paste", { bubbles: true, cancelable: true, composed: true, clipboardData: dt });
       ours.add(ev);
       target.dispatchEvent(ev);
     },
