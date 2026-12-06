@@ -26,7 +26,7 @@ Pensado para periodistas, activistas, fuentes, abogadas, ONG y cualquiera que co
 |---|---|---|
 | Fotos | JPEG, PNG, WebP, GIF | EXIF (GPS, cámara, número de serie, fechas), XMP, IPTC, comentarios, miniaturas incrustadas, datos pegados al final (fotos «en movimiento»). Conserva la orientación y el perfil de color. |
 | Documentos | PDF | Autor, programa, fechas, XMP, identificadores, **versiones anteriores** (actualizaciones incrementales), adjuntos, JavaScript, autores de anotaciones. Rechaza PDF cifrados. |
-| Office / LibreOffice | DOCX, XLSX, PPTX, ODT, ODS, ODP | Autor, última persona que lo modificó, empresa, plantilla, impresora, rutas de archivos, identificadores de revisión, autores de comentarios y cambios, y limpia las fotos que llevan dentro. |
+| Office / LibreOffice | DOCX, XLSX, PPTX, ODT, ODS, ODP | Autor, última persona que lo modificó, empresa, plantilla, impresora, rutas de archivos, identificadores de revisión, autores de comentarios y cambios, texto borrado que guarda el control de cambios, variables y datos personalizados ocultos, macros, historial de libros compartidos, enlaces a rutas de tu equipo, y limpia las fotos que llevan dentro. Si una imagen interna no se puede limpiar (TIFF, HEIC), lo avisa en lugar de darlo por limpio. |
 | Video y audio | MP4, MOV, M4A, MP3 | Ubicación, aparato, programa, fechas de creación, pistas de telemetría (GPS de cámaras de acción y drones), etiquetas ID3/APE. Sin recodificar. |
 
 HEIC/AVIF todavía no: la app lo dice en lugar de fingir que limpió.

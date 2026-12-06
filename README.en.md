@@ -26,7 +26,7 @@ Built for journalists, activists, sources, lawyers, NGOs and anyone who shares s
 |---|---|---|
 | Photos | JPEG, PNG, WebP, GIF | EXIF (GPS, camera, serial number, dates), XMP, IPTC, comments, embedded thumbnails, data appended after the image (motion photos). Keeps orientation and colour profile. |
 | Documents | PDF | Author, software, dates, XMP, document IDs, **earlier versions** (incremental updates), attachments, JavaScript, annotation authors. Refuses encrypted PDFs. |
-| Office / LibreOffice | DOCX, XLSX, PPTX, ODT, ODS, ODP | Author, last modified by, company, template, printer, file paths, revision IDs, comment and tracked-change authors, and cleans the pictures inside. |
+| Office / LibreOffice | DOCX, XLSX, PPTX, ODT, ODS, ODP | Author, last modified by, company, template, printer, file paths, revision IDs, comment and tracked-change authors, deleted text kept by change tracking, hidden variables and custom data, macros, shared-workbook history, links to paths on your computer, and cleans the pictures inside. If a picture inside cannot be cleaned (TIFF, HEIC) it says so instead of calling the file clean. |
 | Video and audio | MP4, MOV, M4A, MP3 | Location, device, software, creation dates, telemetry tracks (GPS from action cameras and drones), ID3/APE tags. No re-encoding. |
 
 HEIC/AVIF are not supported yet: the app says so instead of pretending it cleaned them.
