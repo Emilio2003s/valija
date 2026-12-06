@@ -20,7 +20,7 @@ cp app/src/wasm/sinrastro_wasm_bg.wasm "$OUT/"
 
 # Extension zip: sorted entries, fixed dates, no extra attributes.
 STAGE="$(mktemp -d)"
-(cd extension && find . -path ./test -prune -o -type f -print | sort | while read -r f; do mkdir -p "$STAGE/$(dirname "$f")"; cp "$f" "$STAGE/$f"; done)
+(cd extension && find . -path ./test -prune -o -type f ! -name README.md -print | sort | while read -r f; do mkdir -p "$STAGE/$(dirname "$f")"; cp "$f" "$STAGE/$f"; done)
 find "$STAGE" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} + 2>/dev/null || find "$STAGE" -exec touch -t 198001010000 {} +
 (cd "$STAGE" && find . -type f | sort | sed 's|^\./||' | TZ=UTC zip -X -q -@ "$ROOT/$OUT/sinrastro-extension.zip")
 rm -rf "$STAGE"
