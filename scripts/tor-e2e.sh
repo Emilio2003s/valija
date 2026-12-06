@@ -8,7 +8,7 @@ V=${VALIJA_BIN:-target/debug/valija}
 W=$(mktemp -d)
 export VALIJA_CLAVE="frase de acceso de prueba larga"
 FIX=${FIXTURES:-../sinrastro/tests/fixtures}
-cleanup() { [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null || true; }
+cleanup() { [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null || true; rm -rf "$W"; }
 trap cleanup EXIT
 
 $V buzon crear --dir "$W/buzon" --nombre "Diario de Prueba"
@@ -39,7 +39,7 @@ $V --tor-dir "$W/tor-fuente" respuestas --a "$ONION" --frase "$FRASE" | tee "$W/
 grep -q 'RESPUESTA Recibido por Tor' "$W/replies.log" || { echo "FAIL: reply not received"; exit 1; }
 
 # A wrong verification code must stop the send before anything leaves.
-if $V --tor-dir "$W/tor-fuente" enviar --a "$ONION" --codigo "ábaco-ábaco-ábaco-ábaco-ábaco" --mensaje x > "$W/bad.log" 2>&1; then
+if $V --tor-dir "$W/tor-fuente" enviar --a "$ONION" --codigo "ábaco-ábaco-ábaco-ábaco-ábaco-ábaco-ábaco-ábaco" --mensaje x > "$W/bad.log" 2>&1; then
   echo "FAIL: sent despite a wrong verification code"; exit 1
 fi
 grep -q "does not match" "$W/bad.log" || { cat "$W/bad.log"; exit 1; }
