@@ -94,15 +94,37 @@ pub fn open_with_passphrase(cipher: &[u8], passphrase: &str) -> Result<Vec<u8>> 
 }
 
 const WIRE_MAGIC: &[u8; 10] = b"VALIJA-W1\n";
-/// Room for the age header (it carries random-length "grease"), framing and the MAC tags.
+/// Room for the age header (it carries random-length "grease") and the framing.
 pub const WIRE_OVERHEAD: usize = 64 * 1024;
+/// age encrypts in chunks of 64 KiB and adds a 16-byte tag to each one.
+const AGE_CHUNK: usize = 64 * 1024;
+const AGE_TAG: usize = 16;
+
+/// The exact size on the wire of a padded package of `plain` bytes. The age header has
+/// [`WIRE_OVERHEAD`] bytes of room; on top of that, each 64 KiB chunk carries its tag, so
+/// the overhead grows with the package (64 KiB more at the 256 MiB bucket).
+pub fn frame_len(plain: usize) -> usize {
+    plain + WIRE_OVERHEAD + AGE_TAG * plain.div_ceil(AGE_CHUNK).max(1)
+}
+
+/// The padded package size a frame of `total` bytes must carry, if `total` is a valid size.
+pub fn frame_bucket(total: usize) -> Option<usize> {
+    let mut b = crate::pack::MIN_BUCKET;
+    while b <= crate::pack::MAX_PACKAGE {
+        if frame_len(b) == total {
+            return Some(b);
+        }
+        b *= 4;
+    }
+    None
+}
 
 /// Encrypts a padded package and frames it so the result is exactly
-/// `plain.len() + WIRE_OVERHEAD` bytes: two packages in the same bucket are
+/// [`frame_len`]`(plain.len())` bytes: two packages in the same bucket are
 /// indistinguishable by size, even though age headers vary in length.
 pub fn seal(plain: &[u8], to: &Recipient) -> Result<Vec<u8>> {
     let c = encrypt(plain, to)?;
-    let target = plain.len() + WIRE_OVERHEAD;
+    let target = frame_len(plain.len());
     let head = WIRE_MAGIC.len() + 8;
     if head + c.len() > target {
         return Err(Error::Invalid("ciphertext larger than its frame"));
@@ -136,11 +158,38 @@ pub fn open(wire: &[u8], with: &MailboxIdentity) -> Result<Vec<u8>> {
     decrypt(unframe(wire).map_err(|_| Error::Decrypt)?, with)
 }
 
+/// Checks, without the key, a frame of `total` bytes read from `r`: an allowed size, the
+/// framing, a ciphertext whose length matches the bucket exactly, and an age header that
+/// parses. Junk that only copies the first bytes is refused. Whether the payload decrypts
+/// can only be known with the key.
+pub fn check_frame<R: Read>(mut r: R, total: usize) -> Result<()> {
+    let bucket = frame_bucket(total).ok_or(Error::Invalid("frame size"))?;
+    let mut head = [0u8; WIRE_MAGIC.len() + 8];
+    r.read_exact(&mut head)?;
+    if &head[..WIRE_MAGIC.len()] != WIRE_MAGIC {
+        return Err(Error::Invalid("not a Valija frame"));
+    }
+    let n = u64::from_be_bytes(head[WIRE_MAGIC.len()..].try_into().unwrap());
+    let n = usize::try_from(n).map_err(|_| Error::Invalid("frame length"))?;
+    if head.len().checked_add(n).is_none_or(|e| e > total) {
+        return Err(Error::Invalid("frame length"));
+    }
+    // An honest age header and its 16-byte nonce fit in the room the frame leaves for them;
+    // parse them from that much, then the rest must be exactly the chunks and their tags.
+    let mut start = vec![0u8; n.min(WIRE_OVERHEAD)];
+    r.read_exact(&mut start)?;
+    let mut rest: &[u8] = &start;
+    age::Decryptor::new_buffered(&mut rest).map_err(|_| Error::Invalid("not encrypted"))?;
+    let used = start.len() - rest.len();
+    if n - used != bucket + AGE_TAG * bucket.div_ceil(AGE_CHUNK).max(1) {
+        return Err(Error::Invalid("frame length"));
+    }
+    Ok(())
+}
+
 /// Cheap check used to refuse junk uploads: a well-formed frame of an allowed size.
 pub fn looks_encrypted(wire: &[u8]) -> bool {
-    wire.len() > WIRE_OVERHEAD
-        && crate::pack::bucket(wire.len() - WIRE_OVERHEAD).ok() == Some(wire.len() - WIRE_OVERHEAD)
-        && unframe(wire).is_ok()
+    check_frame(wire, wire.len()).is_ok()
 }
 
 #[cfg(test)]
@@ -172,7 +221,7 @@ mod tests {
     fn frames_have_exact_sizes() {
         let a = MailboxIdentity::generate();
         let sizes: Vec<usize> = (0..8u8).map(|i| seal(&vec![i; 65536], &a.recipient()).unwrap().len()).collect();
-        assert!(sizes.iter().all(|&n| n == 65536 + WIRE_OVERHEAD), "{sizes:?}");
+        assert!(sizes.iter().all(|&n| n == frame_len(65536)), "{sizes:?}");
         let w = seal(&vec![3u8; 65536], &a.recipient()).unwrap();
         assert!(looks_encrypted(&w));
         assert_eq!(open(&w, &a).unwrap(), vec![3u8; 65536]);
@@ -181,6 +230,33 @@ mod tests {
         let mut bad = w.clone();
         bad[30] ^= 0xff;
         assert!(open(&bad, &a).is_err());
+        // Junk with a valid frame head and age magic, as an attacker would send it.
+        let mut junk = w[..18].to_vec();
+        junk.extend_from_slice(AGE_MAGIC);
+        junk.resize(w.len(), 0x41);
+        assert!(!looks_encrypted(&junk));
+    }
+
+    #[test]
+    fn frame_sizes_cover_every_bucket() {
+        let mut b = crate::pack::MIN_BUCKET;
+        while b <= crate::pack::MAX_PACKAGE {
+            assert_eq!(frame_bucket(frame_len(b)), Some(b));
+            assert!(frame_len(b) - b >= WIRE_OVERHEAD + 16 * (b / 65536));
+            b *= 4;
+        }
+        assert_eq!(frame_bucket(65536 + WIRE_OVERHEAD), None);
+    }
+
+    /// The largest bucket really fits in its frame. Slow in debug builds:
+    /// `cargo test --release -p valija-core -- --ignored`.
+    #[test]
+    #[ignore]
+    fn largest_bucket_seals() {
+        let a = MailboxIdentity::generate();
+        let w = seal(&vec![1u8; crate::pack::MAX_PACKAGE], &a.recipient()).unwrap();
+        assert_eq!(w.len(), frame_len(crate::pack::MAX_PACKAGE));
+        assert!(looks_encrypted(&w));
     }
 
     #[test]

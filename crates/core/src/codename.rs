@@ -38,9 +38,20 @@ pub fn fold(word: &str) -> String {
         .collect()
 }
 
+/// Looser than [`fold`]: any accent or diacritic goes, ñ included, whatever the Unicode
+/// form (NFC or NFD). Used to recognise what people type: "bano" finds "baño".
+pub fn loose(word: &str) -> String {
+    word.trim().nfd().filter(|&c| !unicode_normalization::char::is_combining_mark(c)).collect::<String>().to_lowercase()
+}
+
+/// Splits what someone typed into words, at spaces, dashes, commas or middle dots.
+pub fn split_words(s: &str) -> impl Iterator<Item = &str> {
+    s.split(|c: char| c.is_whitespace() || matches!(c, '-' | ',' | '·')).filter(|w| !w.is_empty())
+}
+
 pub fn word_index(word: &str) -> Option<usize> {
-    let w = fold(word);
-    list().iter().position(|x| fold(x) == w)
+    let w = loose(word);
+    list().iter().position(|x| loose(x) == w)
 }
 
 /// Picks `n` random words from the list (shown with their accents, in NFC form).
@@ -54,13 +65,15 @@ pub fn generate() -> String {
     random_words(WORDS).join(" ")
 }
 
-/// Canonical form: folded words separated by one space. Errors if a word is unknown.
+/// Canonical form: each word looked up in the list, then written as the list's word
+/// [`fold`]ed, separated by one space. However it was typed ("bano", "BAÑO", NFD), a word
+/// always gives the same canonical form, and so the same keys. Errors if a word is unknown.
 pub fn normalize(codename: &str) -> Result<String> {
-    let words: Vec<&str> = codename.split(|c: char| c.is_whitespace() || c == '-' || c == ',').filter(|w| !w.is_empty()).collect();
-    if words.len() != WORDS || words.iter().any(|w| word_index(w).is_none()) {
+    let idx: Vec<Option<usize>> = split_words(codename).map(word_index).collect();
+    if idx.len() != WORDS || idx.iter().any(|i| i.is_none()) {
         return Err(Error::Codename(WORDS));
     }
-    Ok(words.iter().map(|w| fold(w)).collect::<Vec<_>>().join(" "))
+    Ok(idx.iter().map(|i| fold(list()[i.unwrap()])).collect::<Vec<_>>().join(" "))
 }
 
 /// What a codename unlocks: the key replies are encrypted to, and the mailbox token.
@@ -101,6 +114,30 @@ mod tests {
         for w in list() {
             assert!(seen.insert(fold(w)), "duplicate after folding: {w}");
         }
+    }
+
+    #[test]
+    fn loosely_folded_list_has_no_collisions() {
+        let mut seen = std::collections::HashSet::new();
+        for w in list() {
+            assert!(seen.insert(loose(w)), "duplicate after folding: {w}");
+        }
+    }
+
+    #[test]
+    fn typed_without_accents_or_enie_gives_the_same_keys() {
+        // The BIP-39 list is stored in NFD form.
+        let with: Vec<String> = list().iter().map(|w| w.nfc().collect::<String>()).filter(|w| w.contains('ñ')).take(2).collect();
+        assert_eq!(with.len(), 2);
+        let phrase = format!("{} {} ábaco móvil ábaco ábaco ábaco", with[0], with[1]);
+        let typed = format!("{}, {} - abaco movil abaco abaco abaco", loose(&with[0]), loose(&with[1]).to_uppercase());
+        let nfd: String = phrase.nfd().collect();
+        let canon = normalize(&phrase).unwrap();
+        assert_eq!(normalize(&typed).unwrap(), canon);
+        assert_eq!(normalize(&nfd).unwrap(), canon);
+        // The canonical form keeps the ñ, as before: codenames already given still work.
+        assert!(canon.contains('ñ'));
+        assert_eq!(derive(&typed).unwrap().token, derive(&phrase).unwrap().token);
     }
 
     #[test]

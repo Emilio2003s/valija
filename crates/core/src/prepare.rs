@@ -15,6 +15,17 @@ pub enum Status {
     Failed { reason: String },
 }
 
+impl Status {
+    /// Whether the file goes out cleaned and checked. Anything else must only be sent
+    /// after the source explicitly accepts the risk.
+    pub fn is_clean(&self) -> bool {
+        matches!(self, Status::Cleaned { .. } | Status::AlreadyClean)
+    }
+}
+
+/// What a file that was not cleaned may still say about its author.
+pub const UNCLEAN_RISK: &str = "it may still carry the GPS location where it was made, the author's name, the device and its serial number, dates and edit history";
+
 #[derive(Debug, Clone)]
 pub struct Prepared {
     pub name: String,

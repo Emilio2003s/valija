@@ -35,6 +35,12 @@ pub enum Error {
     Key(&'static str),
     #[error("invalid mailbox data: {0}")]
     Invalid(&'static str),
+    #[error("the mailbox is full: it accepts nothing more until the newsroom saves and deletes what arrived")]
+    Full,
+    #[error("there is no mailbox at {0}")]
+    NoMailbox(std::path::PathBuf),
+    #[error("there is no submission with that id")]
+    NoSubmission,
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }

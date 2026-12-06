@@ -8220,6 +8220,7 @@ dependencies = [
  "anyhow",
  "clap",
  "rpassword",
+ "tempfile",
  "tokio",
  "valija-core",
  "valija-net",
@@ -8234,6 +8235,7 @@ dependencies = [
  "bech32 0.11.1",
  "bip39",
  "hex",
+ "libc",
  "rand 0.8.8",
  "serde",
  "serde_json",
@@ -8242,6 +8244,8 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "unicode-normalization",
+ "unicode-properties",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
