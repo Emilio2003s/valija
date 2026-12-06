@@ -1,4 +1,4 @@
-//! Before packing: remove what each file says about its author, with Sin Rastro.
+//! Before packing: remove what each file says about its author, with the cleaning engine (crates/clean).
 
 use serde::Serialize;
 
@@ -9,7 +9,7 @@ pub enum Status {
     Cleaned { removed: usize },
     /// A supported format with nothing to remove.
     AlreadyClean,
-    /// Sin Rastro does not know this format: the file goes as it is.
+    /// The cleaning engine does not know this format: the file goes as it is.
     Unsupported,
     /// The file could not be cleaned safely (damaged, encrypted, or data left over).
     Failed { reason: String },
@@ -45,7 +45,7 @@ pub fn neutral_name(index: usize, original: &str) -> String {
 
 #[cfg(feature = "limpieza")]
 pub fn prepare(name: &str, bytes: &[u8]) -> Prepared {
-    use sinrastro_core as sr;
+    use valija_clean as sr;
     let name = crate::pack::safe_name(name);
     match sr::clean_verified(bytes) {
         Ok((before, out, after)) => {
@@ -84,7 +84,7 @@ mod tests {
     #[cfg(feature = "limpieza")]
     #[test]
     fn cleans_with_sin_rastro() {
-        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../sinrastro/tests/fixtures");
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
         let photo = std::fs::read(fixtures.join("photo.jpg")).unwrap();
         let p = prepare("photo.jpg", &photo);
         assert!(matches!(p.status, Status::Cleaned { removed } if removed > 0), "{:?}", p.status);

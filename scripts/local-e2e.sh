@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 V=${VALIJA_BIN:-target/debug/valija}
-FIX=${FIXTURES:-../sinrastro/tests/fixtures}
+FIX=${FIXTURES:-tests/fixtures}
 W=$(mktemp -d)
 export VALIJA_CLAVE="frase de acceso de prueba larga"
 cleanup() { [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null || true; rm -rf "$W"; }

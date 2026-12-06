@@ -6,13 +6,7 @@ on:
   schedule:
     - cron: "17 6 * * 1" # weekly run of the real Tor test
 permissions: {}
-env:
-  # Sin Rastro commit this version of Valija was tested with. Update it together
-  # with any change that needs a newer cleaning engine.
-  SINRASTRO_REF: main
 
-# Valija reuses the cleaning engine of Sin Rastro. Both repositories are checked
-# out side by side, which is the layout the path dependency expects.
 jobs:
   tests:
     name: tests on ${{ matrix.os }}
@@ -25,11 +19,22 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { path: valija, persist-credentials: false }
+        with: { persist-credentials: false }
+      - run: cargo test --locked -p valija-clean -p valija-core -p valija-net -p valija-cli
+
+  cleaning:
+    name: clean every fixture and check with tools we did not write (exiftool, ffmpeg, LibreOffice)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { repository: Emilio2003s/sinrastro, ref: "${{ env.SINRASTRO_REF }}", path: sinrastro, persist-credentials: false }
-      - working-directory: valija
-        run: cargo test --locked -p valija-core -p valija-net -p valija-cli
+        with: { persist-credentials: false }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libimage-exiftool-perl ffmpeg poppler-utils libreoffice-writer libreoffice-calc libreoffice-impress
+          pip install --break-system-packages pillow python-docx openpyxl python-pptx
+      - run: cargo build --locked -p valija-cli && python3 scripts/verify.py target/debug/valija
 
   local-e2e:
     name: send, read and reply end to end (local, no Tor) + exiftool check
@@ -38,12 +43,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { path: valija, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { repository: Emilio2003s/sinrastro, ref: "${{ env.SINRASTRO_REF }}", path: sinrastro, persist-credentials: false }
+        with: { persist-credentials: false }
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl
-      - working-directory: valija
-        run: cargo build --locked -p valija-cli && scripts/local-e2e.sh
+      - run: cargo build --locked -p valija-cli && scripts/local-e2e.sh
 
   tor-e2e:
     name: end to end over the real Tor network
@@ -55,11 +57,24 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { path: valija, persist-credentials: false }
+        with: { persist-credentials: false }
+      - run: cargo build --locked -p valija-cli && scripts/tor-e2e.sh
+
+  extension:
+    name: browser extension end to end (Chromium)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { repository: Emilio2003s/sinrastro, ref: "${{ env.SINRASTRO_REF }}", path: sinrastro, persist-credentials: false }
-      - working-directory: valija
-        run: cargo build --locked -p valija-cli && scripts/tor-e2e.sh
+        with: { persist-credentials: false }
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: scripts/build-wasm.sh
+      - working-directory: extension/test
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          xvfb-run -a npm test
 
   app:
     name: desktop app type-check and web build
@@ -68,8 +83,23 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with: { path: valija, persist-credentials: false }
+        with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
-      - working-directory: valija/app
+      - working-directory: app
         run: npm ci && npm run build
+
+  reproducible:
+    name: two independent builds give the same bytes
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { path: one, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { path: two, persist-credentials: false }
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: cd one && scripts/reproducible-build.sh
+      - run: cd two && CARGO_TARGET_DIR=$PWD/other-target scripts/reproducible-build.sh
+      - run: diff one/dist/SHA256SUMS two/dist/SHA256SUMS && cat one/dist/SHA256SUMS

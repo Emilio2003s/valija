@@ -1,5 +1,7 @@
 //! `valija`: send documents to a newsroom's mailbox through Tor, or run the mailbox.
 
+mod limpiar;
+
 use std::io::{IsTerminal, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -32,6 +34,34 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Cmd {
+    /// Anyone: show what files reveal about you (location, author, device, dates,
+    /// hidden comments and edit history). Nothing is changed and nothing leaves the
+    /// computer.
+    #[command(visible_alias = "inspect")]
+    Revisar {
+        /// Machine-readable output.
+        #[arg(long)]
+        json: bool,
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
+    /// Anyone: write a clean copy of each file, NAME.limpio.EXT next to it (or in
+    /// --salida). The original is never touched unless --en-su-sitio. Nothing leaves
+    /// the computer. Every copy is checked again after cleaning.
+    #[command(visible_alias = "clean")]
+    Limpiar {
+        /// Machine-readable output.
+        #[arg(long)]
+        json: bool,
+        /// Write the clean copies into this folder.
+        #[arg(short = 'o', long = "salida", visible_alias = "out")]
+        salida: Option<PathBuf>,
+        /// Replace each original with its clean copy.
+        #[arg(long = "en-su-sitio", visible_alias = "in-place", conflicts_with = "salida")]
+        en_su_sitio: bool,
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
     /// Newsroom: create, open, read and answer the mailbox.
     Buzon {
         #[command(subcommand)]
@@ -257,6 +287,8 @@ fn confirm_code() -> anyhow::Result<()> {
 
 async fn run(cli: Cli) -> anyhow::Result<()> {
     match &cli.cmd {
+        Cmd::Revisar { json, files } => limpiar::run(files, false, *json, None, false)?,
+        Cmd::Limpiar { json, salida, en_su_sitio, files } => limpiar::run(files, true, *json, salida.as_deref(), *en_su_sitio)?,
         Cmd::Buzon { cmd: Buzon::Crear { dir, nombre } } => {
             let p = passphrase("Frase de acceso del buzón (mínimo 12 caracteres): ")?;
             let (store, _) = Store::create(dir, nombre, &p)?;

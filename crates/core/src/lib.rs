@@ -6,7 +6,7 @@
 //! * [`codename`] turns a 7-word phrase into the source's reply key and mailbox token.
 //! * [`verify`] gives a mailbox a short code people can compare out loud.
 //! * [`mailbox`] stores submissions encrypted at rest; accepting one needs no secret.
-//! * [`prepare`] cleans files with Sin Rastro before they are packed.
+//! * [`prepare`] cleans files (crates/clean) before they are packed.
 
 pub mod codename;
 pub mod crypto;

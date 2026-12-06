@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 V=${VALIJA_BIN:-target/debug/valija}
 W=$(mktemp -d)
 export VALIJA_CLAVE="frase de acceso de prueba larga"
-FIX=${FIXTURES:-../sinrastro/tests/fixtures}
+FIX=${FIXTURES:-tests/fixtures}
 cleanup() { [ -n "${SRV:-}" ] && kill "$SRV" 2>/dev/null || true; rm -rf "$W"; }
 trap cleanup EXIT
 

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { width: 300px; margin: 0; padding: 16px; font: 14px/1.45 system-ui, sans-serif; color: #111316; }
+      h1 { margin: 0 0 4px; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; color: #1a2456; }
+      p { margin: 6px 0; }
+      label { display: flex; gap: 10px; align-items: center; margin: 12px 0; font-weight: 700; cursor: pointer; }
+      input { width: 18px; height: 18px; accent-color: #1a2456; }
+      .stat { font-family: ui-monospace, monospace; background: #ffe14d; padding: 0 4px; }
+      small { color: #586174; }
+    </style>
+  </head>
+  <body>
+    <h1>Valija</h1>
+    <p id="intro"></p>
+    <label><input type="checkbox" id="on" /> <span id="lbl"></span></label>
+    <p id="stats"></p>
+    <small id="local"></small>
+    <script src="popup.js"></script>
+  </body>
+</html>
