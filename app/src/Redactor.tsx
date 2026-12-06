@@ -15,8 +15,11 @@ interface Area { box: Box; on: boolean; manual: boolean }
 export function Redactor({ src, mime, t, onCancel, onApply }: Props) {
   const img = useRef<HTMLImageElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const [areas, setAreas] = useState<Area[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "saving">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "saving" | "broken">("loading");
+  const [problem, setProblem] = useState<"detect" | "save" | null>(null);
   const [draft, setDraft] = useState<Box | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ w: 1, h: 1 });
@@ -24,24 +27,58 @@ export function Redactor({ src, mime, t, onCancel, onApply }: Props) {
   useEffect(() => {
     const el = img.current!;
     const run = async () => {
-      await el.decode();
+      try {
+        await el.decode();
+      } catch (e) {
+        console.error("image decode failed", e);
+        setState("broken");
+        return;
+      }
       setSize({ w: el.naturalWidth, h: el.naturalHeight });
       try {
         const faces = await detectFaces(el);
         setAreas(faces.map((box) => ({ box, on: true, manual: false })));
       } catch (e) {
         console.error("face detection failed", e);
+        setProblem("detect");
       }
       setState("ready");
     };
     run();
   }, [src]);
 
+  // Start on the title, give focus back to whatever opened the editor when it closes.
+  // (Read during render: once the page behind turns inert, the opener loses focus.)
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    title.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [opener]);
+
+  // Escape closes; Tab stays inside the editor.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && state !== "saving") onCancel();
+      if (e.key !== "Tab" || !sheet.current) return;
+      const els = [...sheet.current.querySelectorAll<HTMLElement>("button:not(:disabled)")];
+      if (!els.length) return;
+      const first = els[0];
+      const last = els[els.length - 1];
+      const at = document.activeElement;
+      const inside = !!at && sheet.current.contains(at);
+      if (e.shiftKey && (!inside || at === first || at === title.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || at === last)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onCancel]);
+  }, [onCancel, state]);
 
   const toImage = (e: React.PointerEvent) => {
     const r = layer.current!.getBoundingClientRect();
@@ -68,9 +105,16 @@ export function Redactor({ src, mime, t, onCancel, onApply }: Props) {
 
   const apply = async () => {
     setState("saving");
+    setProblem(null);
     const chosen = areas.filter((a) => a.on).map((a) => a.box);
-    const data = await redact(img.current!, chosen, mime);
-    onApply(data, chosen.length);
+    try {
+      const data = await redact(img.current!, chosen, mime);
+      onApply(data, chosen.length);
+    } catch (e) {
+      console.error("redaction failed", e);
+      setProblem("save");
+      setState("ready");
+    }
   };
 
   const pct = (b: Box) => ({
@@ -80,14 +124,29 @@ export function Redactor({ src, mime, t, onCancel, onApply }: Props) {
     height: `${(b.h / size.h) * 100}%`,
   });
   const found = areas.filter((a) => !a.manual).length;
+  const status =
+    state === "loading"
+      ? t.redactor.detecting
+      : state === "broken"
+        ? t.redactor.loadError
+        : problem === "save"
+          ? t.redactor.saveError
+          : problem === "detect"
+            ? t.redactor.failed
+            : t.redactor.found(found);
+  // Faces and hand-drawn areas are numbered separately: "Cara 1", "Zona 1".
+  let faceNo = 0;
+  let zoneNo = 0;
 
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="redactor-title">
-      <div className="modal-sheet">
+      <div className="modal-sheet" ref={sheet}>
         <header className="modal-head">
-          <h2 id="redactor-title">{t.redactor.title}</h2>
-          <p aria-live="polite" className="modal-status">
-            {state === "loading" ? t.redactor.detecting : t.redactor.found(found)}
+          <h2 id="redactor-title" ref={title} tabIndex={-1}>
+            {t.redactor.title}
+          </h2>
+          <p aria-live="polite" className={`modal-status ${state === "broken" || problem ? "is-warn" : ""}`}>
+            {status}
           </p>
         </header>
         <div className="stage">
@@ -107,7 +166,7 @@ export function Redactor({ src, mime, t, onCancel, onApply }: Props) {
                   className={`area ${a.on ? "is-on" : ""}`}
                   style={pct(a.box)}
                   aria-pressed={a.on}
-                  aria-label={`${i + 1}`}
+                  aria-label={t.redactor.area(a.manual ? ++zoneNo : ++faceNo, a.manual, a.on)}
                   onClick={() => setAreas((all) => all.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))}
                 />
               ))}
@@ -121,7 +180,7 @@ export function Redactor({ src, mime, t, onCancel, onApply }: Props) {
           <button type="button" className="btn ghost" onClick={onCancel}>
             {t.redactor.cancel}
           </button>
-          <button type="button" className="btn primary" disabled={state !== "ready"} onClick={apply} autoFocus>
+          <button type="button" className="btn primary" disabled={state !== "ready"} onClick={apply}>
             {t.redactor.apply}
           </button>
         </footer>

@@ -4,7 +4,7 @@ import { initialLang, strings, type Lang, type Strings } from "./i18n";
 import { cleanName, saveFiles } from "./platform";
 import { Redactor } from "./Redactor";
 
-type Status = "ready" | "cleaning" | "clean" | "error";
+type Status = "inspecting" | "ready" | "cleaning" | "clean" | "error";
 interface Item {
   id: string;
   name: string;
@@ -27,15 +27,26 @@ const FORMATS = "JPEG PNG WEBP GIF PDF DOCX XLSX PPTX ODT ODS ODP MP4 MOV M4A MP
 
 let seq = 0;
 
+const key = (f: Finding) => `${f.kind}\u0000${f.field}\u0000${f.value}`;
+/** Findings of the original that are no longer in the cleaned file. */
+function gone(it: Item): Set<Finding> {
+  const left = new Set(it.after?.findings.map(key));
+  return new Set(it.report?.findings.filter((f) => !left.has(key(f))));
+}
+const leftOf = (it: Item) => it.after?.findings.length ?? 0;
+
 export default function App() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = strings[lang];
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState(false);
   const [editing, setEditing] = useState<Item | null>(null);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const modalOpen = useRef(false);
+  modalOpen.current = !!editing;
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -46,15 +57,21 @@ export default function App() {
 
   const add = useCallback(async (files: FileList | File[]) => {
     setSaved(null);
-    for (const f of Array.from(files)) {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      const id = `f${++seq}`;
+    setSaveError(false);
+    // Show every file at once as "checking", then fill each one in: big files take a while.
+    const queue = Array.from(files).map((f) => ({ f, id: `f${++seq}` }));
+    setItems((all) => [...all, ...queue.map(({ f, id }): Item => ({ id, name: f.name, bytes: new Uint8Array(), mime: "", status: "inspecting" }))]);
+    for (const { f, id } of queue) {
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await f.arrayBuffer());
+      } catch {
+        update(id, { status: "error", error: { code: "malformed" } });
+        continue;
+      }
       const { report, error } = await inspect(bytes);
       const preview = report && (IMAGE.includes(report.format) || report.format === "gif") ? URL.createObjectURL(new Blob([bytes as BlobPart], { type: MIME[report.format] })) : undefined;
-      setItems((all) => [
-        ...all,
-        { id, name: f.name, bytes, mime: report ? MIME[report.format] ?? "" : "", preview, report, error, status: error ? "error" : "ready" },
-      ]);
+      update(id, { bytes, mime: report ? MIME[report.format] ?? "" : "", preview, report, error, status: error ? "error" : "ready" });
     }
   }, []);
 
@@ -63,7 +80,7 @@ export default function App() {
     const over = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
         e.preventDefault();
-        setDragging(true);
+        if (!modalOpen.current) setDragging(true);
       }
     };
     const leave = (e: DragEvent) => {
@@ -72,7 +89,8 @@ export default function App() {
     const drop = (e: DragEvent) => {
       e.preventDefault();
       setDragging(false);
-      if (e.dataTransfer?.files.length) add(e.dataTransfer.files);
+      // Not while the face editor is open: the file would land unseen behind it.
+      if (!modalOpen.current && e.dataTransfer?.files.length) add(e.dataTransfer.files);
     };
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", leave);
@@ -95,7 +113,10 @@ export default function App() {
 
   const pending = items.filter((i) => i.status === "ready");
   const done = items.filter((i) => i.status === "clean");
-  const found = useMemo(() => items.reduce((n, i) => n + (i.report?.findings.length ?? 0), 0), [items]);
+  const open = items.filter((i) => i.status !== "clean");
+  const found = useMemo(() => items.reduce((n, i) => n + (i.status !== "clean" ? i.report?.findings.length ?? 0 : 0), 0), [items]);
+  const removedAll = done.reduce((n, i) => n + gone(i).size, 0);
+  const leftAll = done.reduce((n, i) => n + leftOf(i), 0);
 
   const cleanAll = async () => {
     setBusy(true);
@@ -114,20 +135,28 @@ export default function App() {
   };
 
   const save = async () => {
-    const out = done.map((i) => ({ name: cleanName(i.name, t.suffix), data: i.cleaned! }));
-    const where = await saveFiles(out, t.saveTitle);
-    if (where) setSaved(where);
+    setSaveError(false);
+    // A file with data left in it never gets the "clean" suffix.
+    const out = done.map((i) => ({ name: cleanName(i.name, leftOf(i) ? t.suffixPartial : t.suffix), data: i.cleaned! }));
+    try {
+      const where = await saveFiles(out, t.saveTitle);
+      if (where) setSaved(where);
+    } catch (e) {
+      console.error("save failed", e);
+      setSaveError(true);
+    }
   };
 
   const restart = () => {
     items.forEach((i) => i.preview && URL.revokeObjectURL(i.preview));
     setItems([]);
     setSaved(null);
+    setSaveError(false);
   };
 
   return (
     <div className={`app ${dragging ? "is-dragging" : ""}`}>
-      <header className="masthead">
+      <header className="masthead" inert={!!editing}>
         <div>
           <h1 className="wordmark">Sin Rastro</h1>
           <p className="tagline">{t.tagline}</p>
@@ -144,7 +173,7 @@ export default function App() {
       <input ref={input} type="file" multiple hidden onChange={(e) => e.target.files && add(e.target.files)} />
 
       {items.length === 0 ? (
-        <section className="drop" onClick={() => input.current?.click()}>
+        <section className="drop" inert={!!editing} onClick={() => input.current?.click()}>
           <div className="drop-mark" aria-hidden="true">
             <span />
           </div>
@@ -162,7 +191,7 @@ export default function App() {
           <p className="local">{t.local}</p>
         </section>
       ) : (
-        <main className="list">
+        <main className="list" inert={!!editing}>
           {items.map((it) => (
             <FileCard
               key={it.id}
@@ -179,9 +208,15 @@ export default function App() {
       )}
 
       {items.length > 0 && (
-        <footer className="dock">
-          <p className="dock-summary" aria-live="polite">
-            {saved ? t.saved(saved) : t.summary(items.length, found)}
+        <footer className="dock" inert={!!editing}>
+          <p className={`dock-summary ${saveError ? "is-warn" : ""}`} aria-live={saveError ? "assertive" : "polite"}>
+            {saveError
+              ? t.saveError
+              : saved
+                ? t.saved(saved)
+                : pending.length === 0 && done.length > 0
+                  ? t.summaryDone(removedAll, leftAll)
+                  : t.summary(open.length, found)}
             <span>{t.original}</span>
           </p>
           <div className="dock-actions">
@@ -195,7 +230,7 @@ export default function App() {
             ) : (
               done.length > 0 && (
                 <button type="button" className="btn primary" onClick={save}>
-                  {t.save(done.length)}
+                  {leftAll ? t.saveMixed(done.length) : t.save(done.length)}
                 </button>
               )
             )}
@@ -230,16 +265,29 @@ function headline(t: Strings, r?: Report) {
   return t.headline.other;
 }
 
+function refusedWhy(t: Strings, detail?: string) {
+  if (!detail) return null;
+  if (detail.includes("telemetry")) return t.refusedWhy.telemetry;
+  if (detail.includes("archive too large")) return t.refusedWhy.archive;
+  return null;
+}
+
 function FileCard({ item, t, onFaces, onRemove }: { item: Item; t: Strings; onFaces: () => void; onRemove: () => void }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const r = item.report;
   const groups = ORDER.map((k) => [k, r?.findings.filter((f) => f.kind === k) ?? []] as [Kind, Finding[]]).filter(([, f]) => f.length);
-  const isClean = item.status === "clean";
-  const leftovers = item.after?.findings.length ?? 0;
+  const isDone = item.status === "clean";
+  const leftovers = leftOf(item);
+  const isClean = isDone && !leftovers;
+  const removed = isDone ? gone(item) : new Set<Finding>();
+  const why = item.error?.code === "refused" ? refusedWhy(t, item.error.detail) : null;
   let n = 0;
 
   return (
-    <article className={`tag ${isClean ? "is-clean" : ""} ${item.status === "error" ? "is-error" : ""}`} aria-busy={item.status === "cleaning"}>
+    <article
+      className={`tag ${isDone ? "is-done" : ""} ${isClean ? "is-clean" : ""} ${leftovers && isDone ? "is-partial" : ""} ${item.status === "error" ? "is-error" : ""}`}
+      aria-busy={item.status === "cleaning" || item.status === "inspecting"}
+    >
       <div className="tag-stub" aria-hidden="true">
         <span>{r?.format ?? "?"}</span>
       </div>
@@ -247,14 +295,28 @@ function FileCard({ item, t, onFaces, onRemove }: { item: Item; t: Strings; onFa
         <header className="tag-head">
           {item.preview && <img className="thumb" src={item.preview} alt="" />}
           <div>
-            <h3 className="tag-name" title={item.name}>
+            <h2 className="tag-name" title={item.name}>
               {item.name}
-            </h3>
+            </h2>
             <p className="tag-headline">
-              {item.error ? t.errors[item.error.code] : isClean && !leftovers ? t.removed(r?.findings.length ?? 0) : headline(t, r)}
+              {item.error
+                ? t.errors[item.error.code]
+                : item.status === "inspecting"
+                  ? t.inspecting
+                  : isClean
+                    ? t.removed(removed.size)
+                    : isDone
+                      ? t.partial(removed.size, leftovers)
+                      : headline(t, r)}
               {r && r.findings.length > 0 && <span className="count">{t.items(r.findings.length)}</span>}
             </p>
-            {item.error?.detail && item.error.code === "refused" && <p className="detail">{item.error.detail}</p>}
+            {why && <p className="why">{why}</p>}
+            {item.error?.code === "refused" && item.error.detail && (
+              <details className="detail">
+                <summary>{t.technical}</summary>
+                <span lang="en">{item.error.detail}</span>
+              </details>
+            )}
           </div>
           <button type="button" className="close" aria-label={t.remove} title={t.remove} onClick={onRemove}>
             ×
@@ -269,12 +331,14 @@ function FileCard({ item, t, onFaces, onRemove }: { item: Item; t: Strings; onFa
                 <div key={kind} className={`fact fact-${kind}`}>
                   <dt>{t.kinds[kind]}</dt>
                   <dd>
-                    {kind === "location" && r?.gps && <p className="where">{t.where(r.gps.lat, r.gps.lon)}</p>}
+                    {kind === "location" && r?.gps && <p className={`where ${isDone && !item.after?.gps ? "is-gone" : ""}`}>{t.where(r.gps.lat, r.gps.lon)}</p>}
                     <ul>
                       {shown.map((f, i) => (
                         <li key={i}>
                           <span className="field">{f.field}</span>
-                          <mark style={{ "--i": n++ } as React.CSSProperties}>{f.value}</mark>
+                          <mark className={removed.has(f) ? "is-gone" : undefined} style={{ "--i": n++ } as React.CSSProperties}>
+                            {f.value}
+                          </mark>
                         </li>
                       ))}
                     </ul>
@@ -290,21 +354,37 @@ function FileCard({ item, t, onFaces, onRemove }: { item: Item; t: Strings; onFa
           </dl>
         )}
 
+        {isDone && leftovers > 0 && (
+          <section className="leftovers" aria-labelledby={`${item.id}-left`}>
+            <h3 id={`${item.id}-left`}>{t.leftTitle}</h3>
+            <ul>
+              {item.after!.findings.map((f, i) => (
+                <li key={i}>
+                  <span className="field">
+                    {t.kinds[f.kind]} · {f.field}
+                  </span>
+                  <mark>{f.value}</mark>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <footer className="tag-foot">
-          {item.preview && r && ["jpeg", "png", "webp"].includes(r.format) && !isClean && (
+          {item.preview && r && ["jpeg", "png", "webp"].includes(r.format) && !isDone && (
             <button type="button" className="btn small" onClick={onFaces}>
               {t.faces}
             </button>
           )}
           {item.covered ? <span className="covered">{t.facesDone(item.covered)}</span> : null}
-          {isClean && <p className={`verdict ${leftovers ? "warn" : ""}`}>{leftovers ? t.leftover : t.verified}</p>}
+          {isDone && <p className={`verdict ${leftovers ? "warn" : ""}`}>{leftovers ? t.leftover : t.verified}</p>}
+          {isClean && (
+            <div className="stamp" aria-hidden="true">
+              {t.stamp}
+            </div>
+          )}
         </footer>
       </div>
-      {isClean && !leftovers && (
-        <div className="stamp" aria-hidden="true">
-          {t.stamp}
-        </div>
-      )}
     </article>
   );
 }
