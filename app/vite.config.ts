@@ -6,5 +6,6 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 5175, strictPort: true },
-  build: { target: "es2022", sourcemap: false },
+  optimizeDeps: { exclude: ["onnxruntime-web"] },
+  build: { target: "es2022", sourcemap: false, chunkSizeWarningLimit: 2000 },
 });

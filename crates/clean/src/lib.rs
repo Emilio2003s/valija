@@ -119,7 +119,7 @@ pub fn inspect_as(d: &[u8], f: Format) -> Result<Report> {
         Format::Mp4(_) => media::inspect(d, &mut rep)?,
         Format::Mp3 => media::mp3_inspect(d, &mut rep)?,
     }
-    rep.findings.sort_by(|a, b| a.kind.cmp(&b.kind));
+    rep.findings.sort_by_key(|f| f.kind);
     Ok(rep)
 }
 

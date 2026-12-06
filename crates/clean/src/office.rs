@@ -281,7 +281,7 @@ fn scrub_xml(ctx: &Ctx, xml: &[u8], rep: &mut Report) -> Result<Vec<u8>> {
                     continue;
                 }
                 if let Some((_, k, f)) = blank.last() {
-                    rep.add(*k, f.clone(), t.to_string());
+                    rep.add(*k, f.clone(), &t);
                     continue;
                 }
                 w.write_event(Event::Text(t)).map_err(werr)?;

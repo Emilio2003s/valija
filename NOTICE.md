@@ -4,8 +4,11 @@ Valija se distribuye bajo MIT o Apache-2.0, a elección. Usa, sin modificarlos:
 
 - [Arti](https://gitlab.torproject.org/tpo/core/arti) (The Tor Project, MIT o Apache-2.0): conexión a Tor y servicio onion.
 - [age](https://github.com/str4d/rage) (MIT o Apache-2.0): cifrado, con destinatarios híbridos post-cuánticos ML-KEM-768 + X25519.
-- [Sin Rastro](https://github.com/Emilio2003s/sinrastro) (MIT o Apache-2.0): limpieza de metadatos.
 - Lista de palabras BIP-39 en español, vía el crate `bip39` (CC0-1.0).
+- Detector de caras YuNet (`face_detection_yunet_2023mar.onnx`, OpenCV Zoo, MIT), en `app/public/models/`.
+- ONNX Runtime Web (Microsoft, MIT): ejecuta YuNet dentro de la app, sin red.
+- Foto de ejemplo `app/public/samples/foto-reunion.jpg`: retrato de la tripulación de la Expedición 64, NASA (dominio público). Los metadatos de GPS y autor que lleva son **falsos**, añadidos por nosotros para la demo.
+- Todas las personas, lugares y empresas de `tests/fixtures/` son ficticios.
 - La app usa las fuentes del sistema; no incluye tipografías de terceros.
 
 Otras dependencias, todas sin modificar, tienen licencias permisivas distintas de MIT/Apache-2.0:

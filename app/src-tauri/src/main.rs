@@ -6,6 +6,8 @@
 // All network traffic goes through Arti (Tor). The window itself has no network access.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod clean;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -19,12 +21,18 @@ use valija_core::prepare::{self, Prepared, Status};
 use valija_core::{codename, device, verify};
 use valija_net::{http, tor};
 
-type Res<T> = Result<T, String>;
-fn e<E: std::fmt::Display>(err: E) -> String {
+pub(crate) type Res<T> = Result<T, String>;
+pub(crate) fn e<E: std::fmt::Display>(err: E) -> String {
     err.to_string()
 }
 
-struct AppState {
+#[derive(Default)]
+pub(crate) struct CleanState {
+    pub(crate) seq: u32,
+    pub(crate) items: Vec<clean::Item>,
+}
+
+pub(crate) struct AppState {
     /// The source's Tor state lives in a temporary folder that is deleted on exit,
     /// so the computer keeps no record of having used Tor. The exit path of the window
     /// system ends the process without running destructors, so it is deleted explicitly
@@ -38,6 +46,7 @@ struct AppState {
     mailbox_tor: Mutex<Option<tor::Client>>,
     onion: Mutex<Option<String>>,
     key: Mutex<Option<MailboxIdentity>>,
+    clean: Mutex<CleanState>,
 }
 
 #[derive(Serialize, Clone)]
@@ -414,10 +423,18 @@ fn main() {
                 mailbox_tor: Mutex::new(None),
                 onion: Mutex::new(None),
                 key: Mutex::new(None),
+                clean: Mutex::new(CleanState::default()),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            clean::clean_add,
+            clean::clean_add_bytes,
+            clean::clean_redacted,
+            clean::clean_remove,
+            clean::clean_reset,
+            clean::clean_run,
+            clean::clean_save,
             add_files,
             remove_file,
             device_check,

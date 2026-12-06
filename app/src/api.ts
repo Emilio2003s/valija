@@ -13,7 +13,33 @@ export type BoxStatus = { exists: boolean; name: string | null; onion: string | 
 export type Item = { id: string; message: string; files: [string, number][]; can_reply: boolean };
 export type TorProgress = { role: "source" | "mailbox"; frac: number; blocked: string | null };
 
+export type Kind = "location" | "person" | "device" | "date" | "software" | "hidden" | "other";
+export type Finding = { kind: Kind; field: string; value: string };
+export type Report = { format: string; findings: Finding[]; gps: { lat: number; lon: number } | null };
+export type ErrorCode = "unsupported" | "malformed" | "encrypted" | "refused";
+export type CleanError = { code: ErrorCode; detail?: string };
+export type CleanView = {
+  id: number;
+  name: string;
+  size: number;
+  report: Report | null;
+  error: CleanError | null;
+  preview: string | null;
+  covered: number;
+  after: Report | null;
+};
+
 export const api = {
+  cleanAdd: (paths: string[]) => invoke<CleanView[]>("clean_add", { paths }),
+  cleanAddBytes: (name: string, bytes: Uint8Array) =>
+    invoke<CleanView>("clean_add_bytes", bytes, { headers: { "x-name": encodeURIComponent(name) } }),
+  cleanRedacted: (id: number, covered: number, bytes: Uint8Array) =>
+    invoke<CleanView>("clean_redacted", bytes, { headers: { "x-id": String(id), "x-covered": String(covered) } }),
+  cleanRemove: (id: number) => invoke<void>("clean_remove", { id }),
+  cleanReset: () => invoke<void>("clean_reset"),
+  cleanRun: () => invoke<CleanView[]>("clean_run"),
+  cleanSave: (folder: string, suffix: string, suffixPartial: string) =>
+    invoke<number>("clean_save", { folder, suffix, suffixPartial }),
   addFiles: (paths: string[]) => invoke<[FileView[], Warning[]]>("add_files", { paths }),
   removeFile: (index: number) => invoke<FileView[]>("remove_file", { index }),
   deviceCheck: () => invoke<Warning[]>("device_check"),

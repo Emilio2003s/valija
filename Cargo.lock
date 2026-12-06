@@ -8339,6 +8339,7 @@ name = "valija-desktop"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "serde",
  "serde_json",
  "tauri",
@@ -8346,6 +8347,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tempfile",
  "tokio",
+ "valija-clean",
  "valija-core",
  "valija-net",
 ]

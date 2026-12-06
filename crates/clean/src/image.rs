@@ -345,7 +345,9 @@ const PNG_KEEP: &[&[u8; 4]] = &[
 ];
 
 /// (type, data range, whole chunk range)
-fn png_walk(d: &[u8]) -> Result<(Vec<([u8; 4], Range<usize>, Range<usize>)>, usize)> {
+type Chunk = ([u8; 4], Range<usize>, Range<usize>);
+
+fn png_walk(d: &[u8]) -> Result<(Vec<Chunk>, usize)> {
     if !d.starts_with(PNG_SIG) {
         return malformed("not a PNG");
     }
@@ -520,7 +522,7 @@ pub(crate) fn png_clean(d: &[u8]) -> Result<Vec<u8>> {
 
 const WEBP_KEEP: &[&[u8; 4]] = &[b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP"];
 
-fn webp_walk(d: &[u8]) -> Result<Vec<([u8; 4], Range<usize>, Range<usize>)>> {
+fn webp_walk(d: &[u8]) -> Result<Vec<Chunk>> {
     if d.len() < 12 || &d[0..4] != b"RIFF" || &d[8..12] != b"WEBP" {
         return malformed("not a WebP");
     }

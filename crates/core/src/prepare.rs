@@ -83,7 +83,7 @@ mod tests {
 
     #[cfg(feature = "limpieza")]
     #[test]
-    fn cleans_with_sin_rastro() {
+    fn cleans_with_the_engine() {
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
         let photo = std::fs::read(fixtures.join("photo.jpg")).unwrap();
         let p = prepare("photo.jpg", &photo);

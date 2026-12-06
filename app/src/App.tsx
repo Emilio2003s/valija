@@ -3,8 +3,9 @@ import { initialLang, strings, type Lang } from "./i18n";
 import { Icon, Orbit, Seal } from "./parts";
 import Send from "./Send";
 import Receive from "./Receive";
+import Clean from "./Clean";
 
-type Role = "home" | "send" | "replies" | "receive";
+type Role = "home" | "send" | "replies" | "receive" | "clean";
 
 /** Glass surfaces catch the light where the pointer is. */
 function sheen(e: PointerEvent<HTMLElement>) {
@@ -35,7 +36,7 @@ export default function App() {
     document.documentElement.lang = next;
     setLang(next);
   };
-  const title = { home: "Valija", send: t.navSend, replies: t.navReplies, receive: t.navBox }[role];
+  const title = { home: "Valija", send: t.navSend, replies: t.navReplies, receive: t.navBox, clean: t.navClean }[role];
 
   // The selection in the sidebar glides from one item to the next.
   const nav = useRef<HTMLElement>(null);
@@ -51,7 +52,7 @@ export default function App() {
   }, [role, lang]);
 
   // Called as a function, not as <Item />, so the list keeps its elements between renders.
-  const Item = ({ r, icon, label }: { r: Role; icon: "send" | "replies" | "box"; label: string }) => (
+  const Item = ({ r, icon, label }: { r: Role; icon: "send" | "replies" | "box" | "sparkles"; label: string }) => (
     <li>
       <button type="button" className={`nav-item ${role === r ? "is-on" : ""}`} onClick={() => go(r)} disabled={locked && role !== r} aria-current={role === r ? "page" : undefined}>
         <span className={`nav-icon nav-icon-${icon}`}><Icon name={icon} size={13} /></span>
@@ -85,6 +86,10 @@ export default function App() {
           <p className="nav-group">{t.navNewsroom}</p>
           <ul>
             {Item({ r: "receive", icon: "box", label: t.navBox })}
+          </ul>
+          <p className="nav-group">{t.navTools}</p>
+          <ul>
+            {Item({ r: "clean", icon: "sparkles", label: t.navClean })}
           </ul>
         </nav>
         <div className="sidebar-foot">
@@ -143,6 +148,12 @@ export default function App() {
                   <span className="role-hint">{t.roleReceiveHint}</span>
                   <span className="role-go" aria-hidden="true"><Icon name="chevron" size={14} /></span>
                 </button>
+                <button type="button" className="role role-clean" onClick={() => go("clean")}>
+                  <span className="role-icon"><Icon name="sparkles" size={22} /></span>
+                  <span className="role-title">{t.roleClean}</span>
+                  <span className="role-hint">{t.roleCleanHint}</span>
+                  <span className="role-go" aria-hidden="true"><Icon name="chevron" size={14} /></span>
+                </button>
               </div>
               <button type="button" className="link link-quiet" onClick={() => go("replies")}>
                 <Icon name="replies" size={14} /> {t.haveCodename}
@@ -151,17 +162,22 @@ export default function App() {
           )}
           {role !== "home" && (
             <header className={`page-head page-head-${role}`}>
-              <span className="page-icon"><Icon name={role === "receive" ? "box" : role} size={24} /></span>
+              <span className="page-icon"><Icon name={role === "receive" ? "box" : role === "clean" ? "sparkles" : role} size={24} /></span>
               <div className="page-head-text">
                 <h2>{title}</h2>
-                <p>{{ send: t.roleSendHint, replies: t.repliesHint, receive: t.roleReceiveHint }[role]}</p>
+                <p>{{ send: t.roleSendHint, replies: t.repliesHint, receive: t.roleReceiveHint, clean: t.roleCleanHint }[role]}</p>
               </div>
-              <span className="page-badge"><span className="tor-dot" aria-hidden="true" />Tor</span>
+              {role === "clean" ? (
+                <span className="page-badge page-badge-offline"><Icon name="lock" size={11} />{lang === "es" ? "Sin conexión" : "Offline"}</span>
+              ) : (
+                <span className="page-badge"><span className="tor-dot" aria-hidden="true" />Tor</span>
+              )}
             </header>
           )}
           {role === "send" && <Send t={t} onHome={home} onGuard={guard} />}
           {role === "replies" && <Send t={t} onHome={home} onGuard={guard} startAtReplies />}
           {role === "receive" && <Receive t={t} />}
+          {role === "clean" && <Clean t={t} onSend={() => go("send")} />}
         </main>
       </section>
     </div>
