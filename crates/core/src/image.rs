@@ -146,6 +146,17 @@ pub(crate) fn jpeg_inspect(d: &[u8], rep: &mut Report) -> Result<()> {
 }
 
 pub(crate) fn jpeg_clean(d: &[u8]) -> Result<Vec<u8>> {
+    jpeg_clean_with(d, false)
+}
+
+/// For JPEG streams inside PDFs: the viewer ignores orientation and the embedded colour
+/// profile (the PDF says the colour space), so only what the decoder needs is kept:
+/// JFIF without thumbnail and Adobe APP14 (colour transform of CMYK images).
+pub(crate) fn jpeg_clean_embedded(d: &[u8]) -> Result<Vec<u8>> {
+    jpeg_clean_with(d, true)
+}
+
+fn jpeg_clean_with(d: &[u8], embedded: bool) -> Result<Vec<u8>> {
     let (pieces, _end) = jpeg_walk(d)?;
     // Keep the orientation so the photo is not displayed rotated after cleaning.
     let mut orientation = 1;
@@ -159,7 +170,7 @@ pub(crate) fn jpeg_clean(d: &[u8]) -> Result<Vec<u8>> {
         }
     }
     let mut out = Vec::with_capacity(d.len());
-    let mut pending_orientation = orientation > 1;
+    let mut pending_orientation = orientation > 1 && !embedded;
     for piece in pieces {
         match piece {
             Piece::Raw(r) => out.extend_from_slice(&d[r]),
@@ -181,7 +192,7 @@ pub(crate) fn jpeg_clean(d: &[u8]) -> Result<Vec<u8>> {
                             out.extend_from_slice(&[0, 0]); // no thumbnail
                         }
                     }
-                    0xE2 if pl.starts_with(b"ICC_PROFILE\0") => out.extend_from_slice(&d[r]),
+                    0xE2 if pl.starts_with(b"ICC_PROFILE\0") && !embedded => out.extend_from_slice(&d[r]),
                     0xEE if pl.starts_with(b"Adobe") => out.extend_from_slice(&d[r]),
                     0xE1..=0xEF | 0xFE => {}
                     _ => out.extend_from_slice(&d[r]),
