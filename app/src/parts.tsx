@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { onTor, type TorProgress } from "./api";
 import type { Strings } from "./i18n";
 
@@ -23,7 +23,7 @@ export function Tag({ phrase, label }: { phrase: string; label: string }) {
       <span className="tag-eyelet" aria-hidden="true" />
       <ol className="tag-words">
         {phrase.split(" ").map((w, i) => (
-          <li key={i}>{w}</li>
+          <li key={i} style={{ "--i": i } as CSSProperties}>{w}</li>
         ))}
       </ol>
     </div>
@@ -41,9 +41,10 @@ export function TorBar({ role, t, idle }: { role: TorProgress["role"]; t: String
   }, [role]);
   const pct = Math.round((p?.frac ?? 0) * 100);
   return (
-    <div className="torbar">
+    <div className={`torbar ${p?.blocked ? "is-blocked" : ""}`}>
+      <span className="torbar-rings" aria-hidden="true"><i /><i /><i /></span>
       <div className="torbar-track">
-        <div className="torbar-fill" style={{ width: `${Math.max(pct, 4)}%` }} />
+        <div className="torbar-fill" style={{ width: `${Math.max(pct, 6)}%` }} />
       </div>
       {/* Announce the state, not every percentage. */}
       <div className="torbar-text">
@@ -61,7 +62,9 @@ export function Steps({ labels, at, label }: { labels: string[]; at: number; lab
     <ol className="steps" aria-label={label}>
       {labels.map((l, i) => (
         <li key={l} className={i === at ? "is-now" : i < at ? "is-done" : ""} aria-current={i === at ? "step" : undefined}>
-          <span className="steps-n">{i + 1}</span>
+          <span className="steps-n" aria-hidden="true">
+            {i < at ? <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5.2 4.2 7.4 8 3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg> : i + 1}
+          </span>
           <span className="steps-l">{l}</span>
         </li>
       ))}
@@ -96,7 +99,28 @@ const paths = {
   box: "M4 13.5 6.2 6.3A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.3L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Zm0 0h4.5l1 2h5l1-2H20",
   lock: "M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6Z",
   shield: "M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6Z",
+  onion: "M12 3c-1 2-6 5-6 11a6 6 0 0 0 12 0c0-6-5-9-6-11Zm0 5c-.6 1.5-3 3.5-3 7a3 3 0 0 0 6 0c0-3.5-2.4-5.5-3-7Z",
+  chevron: "M9 5l7 7-7 7",
 };
+
+/** Tor's layers, turning slowly around the seal. */
+export function Orbit() {
+  return (
+    <svg className="orbit" viewBox="0 0 300 300" aria-hidden="true">
+      <defs>
+        <linearGradient id="orbit-g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="var(--accent)" stopOpacity="0.9" />
+          <stop offset="0.5" stopColor="var(--wax)" stopOpacity="0.5" />
+          <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {[66, 96, 126, 146].map((r, i) => (
+        <circle key={r} className={`orbit-ring orbit-ring-${i}`} cx="150" cy="150" r={r} fill="none" stroke="url(#orbit-g)" strokeWidth={i === 3 ? 0.8 : 1.2} strokeDasharray={i % 2 ? "2 7" : `${r * 2.2} ${r * 4}`} strokeLinecap="round" />
+      ))}
+      <circle className="orbit-spark" cx="150" cy="4" r="3" />
+    </svg>
+  );
+}
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
   return (
