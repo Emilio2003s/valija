@@ -93,7 +93,7 @@ pub async fn host(client: &Client, store: Arc<Store>, ready: impl FnOnce(String)
 /// Opens a Tor stream to a mailbox address (with or without ".onion" and "http://").
 pub async fn open(client: &Client, address: &str) -> anyhow::Result<(arti_client::DataStream, String)> {
     let host = normalize_address(address)?;
-    let stream = client.connect((host.as_str(), 80)).await.with_context(|| "could not reach the mailbox through Tor")?;
+    let stream = client.connect((host.as_str(), 80)).await.context("could not reach the mailbox: it may be switched off, or the address may be wrong")?;
     Ok((stream, host))
 }
 
