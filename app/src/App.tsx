@@ -44,11 +44,13 @@ export default function App() {
     const box = nav.current;
     const on = box?.querySelector<HTMLElement>(".nav-item.is-on");
     if (!box || !on) return setMark(null);
-    const a = box.getBoundingClientRect();
-    const b = on.getBoundingClientRect();
-    setMark({ top: b.top - a.top, height: b.height });
+    // Layout offsets, not screen rectangles, so the entrance animation does not skew it.
+    let top = 0;
+    for (let el: HTMLElement | null = on; el && el !== box; el = el.offsetParent as HTMLElement | null) top += el.offsetTop;
+    setMark({ top, height: on.offsetHeight });
   }, [role, lang]);
 
+  // Called as a function, not as <Item />, so the list keeps its elements between renders.
   const Item = ({ r, icon, label }: { r: Role; icon: "send" | "replies" | "box"; label: string }) => (
     <li>
       <button type="button" className={`nav-item ${role === r ? "is-on" : ""}`} onClick={() => go(r)} disabled={locked && role !== r} aria-current={role === r ? "page" : undefined}>
@@ -59,8 +61,15 @@ export default function App() {
   );
 
   return (
-    <div className="window">
+    <div className="window" onPointerMove={sheen}>
+      <div className="backdrop" aria-hidden="true">
+        <span className="blob blob-a" />
+        <span className="blob blob-b" />
+        <span className="blob blob-c" />
+        <span className="blob blob-d" />
+      </div>
       <aside className="sidebar">
+        <span className="sidebar-sheen" aria-hidden="true" />
         <div className="sidebar-drag" data-tauri-drag-region />
         <button type="button" className="brand" onClick={() => go("home")} disabled={locked}>
           <Seal stamped={false} size={24} still />
@@ -70,12 +79,12 @@ export default function App() {
           <span className="nav-mark" aria-hidden="true" style={mark ? { transform: `translateY(${mark.top}px)`, height: mark.height, opacity: 1 } : { opacity: 0 }} />
           <p className="nav-group">{t.navSource}</p>
           <ul>
-            <Item r="send" icon="send" label={t.navSend} />
-            <Item r="replies" icon="replies" label={t.navReplies} />
+            {Item({ r: "send", icon: "send", label: t.navSend })}
+            {Item({ r: "replies", icon: "replies", label: t.navReplies })}
           </ul>
           <p className="nav-group">{t.navNewsroom}</p>
           <ul>
-            <Item r="receive" icon="box" label={t.navBox} />
+            {Item({ r: "receive", icon: "box", label: t.navBox })}
           </ul>
         </nav>
         <div className="sidebar-foot">
@@ -94,12 +103,7 @@ export default function App() {
         </div>
       </aside>
 
-      <section className="content" onPointerMove={sheen}>
-        <div className="backdrop" aria-hidden="true">
-          <span className="blob blob-a" />
-          <span className="blob blob-b" />
-          <span className="blob blob-c" />
-        </div>
+      <section className="content">
         <header className="toolbar" data-tauri-drag-region>
           <h1 className="toolbar-title" data-tauri-drag-region key={title}>{title}</h1>
         </header>
