@@ -24,7 +24,7 @@ Built for journalists, activists, sources, lawyers, NGOs and anyone who shares s
 
 | Kind | Formats | What it removes |
 |---|---|---|
-| Photos | JPEG, PNG, WebP, GIF | EXIF (GPS, camera, serial number, dates), XMP, IPTC, comments, embedded thumbnails, data appended after the image (motion photos). Keeps orientation and colour profile. |
+| Photos | JPEG, PNG, WebP, GIF | EXIF (GPS, camera, serial number, dates), XMP, IPTC, comments, embedded thumbnails, data appended after the image (motion photos). Keeps orientation and colour profile (if the profile carries a personal name, only its text is emptied). |
 | Documents | PDF | Author, software, dates, XMP, document IDs, **earlier versions** (incremental updates), attachments (including those tied to pages and annotations), JavaScript (on open, in pages and annotations), annotation authors, page thumbnails and the EXIF of JPEG photos inside, without recompressing them. Form field names are kept. Refuses encrypted PDFs. |
 | Office / LibreOffice | DOCX, XLSX, PPTX, ODT, ODS, ODP | Author, last modified by, company, template, printer, file paths, revision IDs, comment and tracked-change authors, deleted text kept by change tracking, hidden variables and custom data, macros, shared-workbook history, links to paths on your computer, and cleans the pictures inside. If a picture inside cannot be cleaned (TIFF, HEIC) it says so instead of calling the file clean. |
 | Video and audio | MP4, MOV, M4A, MP3 | Location, device, software, creation dates, telemetry tracks (GPS from action cameras and drones), subtitles carrying coordinates, vendor data (Canon, XMP) at any level of the file, ID3/APE/Lyrics3 tags at the start and the end. No re-encoding. |
