@@ -123,6 +123,9 @@ const es = {
     badCodename: "La frase en clave no es válida: deben ser 7 palabras de la lista.",
     locked: "Primero desbloquea los envíos con tu frase de acceso.",
     decrypt: "Este envío no se pudo abrir: puede estar dañado.",
+    codeMismatch: "El código de verificación del buzón ya no es el que comprobaste. No se envió nada: vuelve a empezar y compáralo otra vez.",
+    unclean: "Hay archivos que no se pudieron limpiar: pueden llevar la ubicación GPS, el autor, el aparato y fechas. Quítalos o marca «Enviarlos igualmente».",
+    full: "El buzón está lleno y no acepta más envíos por ahora. Inténtalo más tarde.",
     generic: "Algo salió mal.",
   },
 };
@@ -246,6 +249,9 @@ const en: Strings = {
     badCodename: "The codename is not valid: it must be 7 words from the list.",
     locked: "First unlock the submissions with your passphrase.",
     decrypt: "This submission could not be opened: it may be damaged.",
+    codeMismatch: "The mailbox's verification code is no longer the one you checked. Nothing was sent: start again and compare it once more.",
+    unclean: "Some files could not be cleaned: they may carry GPS location, author, device and dates. Remove them or tick \"Send them anyway\".",
+    full: "The mailbox is full and accepts no more submissions for now. Try again later.",
     generic: "Something went wrong.",
   },
 };
@@ -267,11 +273,14 @@ export function explain(raw: unknown, t: Strings): string {
     ["could not connect to the tor network", "torFailed"],
     ["wrong passphrase", "wrongPass"],
     ["too large", "tooLarge"],
+    ["mailbox full", "full"],
     ["refused", "refused"],
     ["onion service did not start", "onionFailed"],
     ["codename must have", "badCodename"],
     ["locked", "locked"],
     ["could not be decrypted", "decrypt"],
+    ["verification code does not match", "codeMismatch"],
+    ["could not be cleaned", "unclean"],
   ];
   for (const [needle, key] of pick) if (m.includes(needle)) return t.err[key];
   return `${t.err.generic} (${String(raw)})`;

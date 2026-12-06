@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 use tokio::sync::Mutex;
 use valija_core::crypto::{self, MailboxIdentity};
 use valija_core::mailbox::{self, Store};
-use valija_core::pack::{Package, PackedFile};
+use valija_core::pack::{self, Package, PackedFile};
 use valija_core::prepare::{self, Prepared, Status};
 use valija_core::{codename, device, verify};
 use valija_net::{http, tor};
@@ -26,8 +26,12 @@ fn e<E: std::fmt::Display>(err: E) -> String {
 
 struct AppState {
     /// The source's Tor state lives in a temporary folder that is deleted on exit,
-    /// so the computer keeps no record of having used Tor.
-    source_dir: tempfile::TempDir,
+    /// so the computer keeps no record of having used Tor. The exit path of the window
+    /// system ends the process without running destructors, so it is deleted explicitly
+    /// on `RunEvent::Exit`, and leftovers of a crash are deleted at the next start.
+    source_dir: PathBuf,
+    /// Held locked while the app runs, so another instance does not take the folder for a leftover.
+    _source_lock: std::fs::File,
     source_tor: Mutex<Option<tor::Client>>,
     files: Mutex<Vec<Prepared>>,
     mailbox_dir: PathBuf,
@@ -49,7 +53,7 @@ async fn source_client(app: &AppHandle, st: &AppState) -> Res<tor::Client> {
         return Ok(c.clone());
     }
     let h = app.clone();
-    let c = tor::connect_with_progress(st.source_dir.path(), move |frac, blocked| {
+    let c = tor::connect_with_progress(&st.source_dir, move |frac, blocked| {
         let _ = h.emit("tor", TorProgress { role: "source", frac, blocked });
     })
     .await
@@ -67,9 +71,46 @@ struct FileView {
     status: Status,
 }
 
+const SOURCE_PREFIX: &str = "valija-app-fuente-";
+
+/// Deletes source Tor folders left by an instance that crashed or was killed: those whose
+/// lock nobody holds.
+fn remove_old_source_dirs() {
+    let Ok(rd) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        if !e.file_name().to_string_lossy().starts_with(SOURCE_PREFIX) || !p.is_dir() {
+            continue;
+        }
+        let free = match std::fs::File::open(p.join("lock")) {
+            Ok(f) => f.try_lock().is_ok(),
+            // No lock yet: only if it is not being created right now.
+            Err(_) => e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok()).is_some_and(|a| a.as_secs() > 60),
+        };
+        if free {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+}
+
+fn new_source_dir() -> std::io::Result<(PathBuf, std::fs::File)> {
+    let dir = tempfile::Builder::new().prefix(SOURCE_PREFIX).tempdir()?.keep();
+    let lock = std::fs::File::create(dir.join("lock"))?;
+    lock.lock()?;
+    Ok((dir, lock))
+}
+
 #[tauri::command]
 async fn add_files(paths: Vec<String>, st: State<'_, AppState>) -> Res<(Vec<FileView>, Vec<device::Warning>)> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
+    // Will it all fit in one package? Checked from the sizes, before reading anything.
+    {
+        let mut sizes: Vec<u64> = st.files.lock().await.iter().map(|f| f.bytes.len() as u64).collect();
+        for p in &paths {
+            sizes.push(std::fs::metadata(p).map_err(|err| format!("{}: {err}", p.display()))?.len());
+        }
+        pack::check_fits(&sizes, 0).map_err(e)?;
+    }
     let warnings = {
         let refs: Vec<&Path> = paths.iter().map(|p| p.as_path()).collect();
         device::check(&refs)
@@ -131,11 +172,21 @@ struct Sent {
     bytes: usize,
 }
 
+/// Sends what was added. `code` is the verification code the source saw and confirmed;
+/// it is checked again here against the mailbox reached now, and nothing leaves if it
+/// differs. Files that could not be cleaned go only with `force` (the "send them anyway"
+/// box), whatever the interface shows.
 #[tauri::command]
-async fn send(address: String, message: String, neutral: bool, app: AppHandle, st: State<'_, AppState>) -> Res<Sent> {
+async fn send(address: String, message: String, neutral: bool, code: String, force: bool, app: AppHandle, st: State<'_, AppState>) -> Res<Sent> {
+    if !force && st.files.lock().await.iter().any(|f| !f.status.is_clean()) {
+        return Err(format!("some files could not be cleaned: {}", prepare::UNCLEAN_RISK));
+    }
     let client = source_client(&app, &st).await?;
     let (s, host) = tor::open(&client, &address).await.map_err(e)?;
     let info = http::fetch_info(s, &host).await.map_err(e)?;
+    if !verify::matches(&code, &host, &info.recipient) {
+        return Err("the verification code does not match: this may not be the mailbox you think. Nothing was sent.".into());
+    }
     let phrase = codename::generate();
     let me = tokio::task::spawn_blocking({
         let p = phrase.clone();
@@ -252,6 +303,7 @@ async fn mailbox_open(app: AppHandle, st: State<'_, AppState>) -> Res<String> {
     };
     drop(guard);
     let store = Arc::new(Store::open(&st.mailbox_dir).map_err(e)?);
+    store.remove_partial().map_err(e)?;
     let (tx, rx) = tokio::sync::oneshot::channel();
     let h = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -318,7 +370,7 @@ async fn mailbox_save(id: String, folder: String, st: State<'_, AppState>) -> Re
             out = Path::new(&folder).join(format!("valija-{}-{n}", &id[..8]));
             n += 1;
         }
-        std::fs::create_dir_all(&out).map_err(e)?;
+        pack::create_private_dir(&out).map_err(e)?;
         p.write_to(&out).map_err(e)?;
         Ok(out.display().to_string())
     })
@@ -346,13 +398,16 @@ async fn mailbox_delete(id: String, st: State<'_, AppState>) -> Res<()> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data)?;
+            remove_old_source_dirs();
+            let (source_dir, lock) = new_source_dir()?;
             app.manage(AppState {
-                source_dir: tempfile::Builder::new().prefix("v").tempdir()?,
+                source_dir,
+                _source_lock: lock,
                 source_tor: Mutex::new(None),
                 files: Mutex::new(vec![]),
                 mailbox_dir: data.join("buzon"),
@@ -380,6 +435,13 @@ fn main() {
             mailbox_reply,
             mailbox_delete
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Valija");
+        .build(tauri::generate_context!())
+        .expect("error while starting Valija");
+    app.run(|app, event| {
+        if let RunEvent::Exit = event
+            && let Some(st) = app.try_state::<AppState>()
+        {
+            let _ = std::fs::remove_dir_all(&st.source_dir);
+        }
+    });
 }

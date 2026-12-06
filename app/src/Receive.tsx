@@ -129,7 +129,9 @@ export default function Receive({ t }: { t: Strings }) {
             <p className="code mono break">{st.onion}</p>
             <Copy text={st.onion} t={t} />
             <p className="label">{t.codeLabel}</p>
-            <p className="code mono">{st.code}</p>
+            <ol className="code-grid" aria-label={t.codeLabel}>
+              {st.code?.split("-").map((w, i) => <li key={i}>{w}</li>)}
+            </ol>
             <p className="help">{t.publish}</p>
           </div>
         )}

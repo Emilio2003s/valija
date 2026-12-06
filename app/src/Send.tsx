@@ -118,7 +118,9 @@ export default function Send({ t, onHome, startAtReplies, onGuard }: Props) {
                 {t.found}: <strong>{box.name}</strong>
               </p>
               <p className="label">{t.codeLabel}</p>
-              <p className="code mono">{box.code}</p>
+              <ol className="code-grid" aria-label={t.codeLabel}>
+                {box.code.split("-").map((w, i) => <li key={i}>{w}</li>)}
+              </ol>
               <p className="help">{t.codeHelp}</p>
               <label className="check">
                 <input type="checkbox" checked={codeOk} onChange={(e) => setCodeOk(e.target.checked)} />
@@ -248,7 +250,7 @@ export default function Send({ t, onHome, startAtReplies, onGuard }: Props) {
               onClick={() =>
                 run(async () => {
                   setStamped(true);
-                  const r = await api.send(address.trim(), message, neutral);
+                  const r = await api.send(address.trim(), message, neutral, box?.code ?? "", anyway);
                   setPhrase(r.codename);
                   setFiles([]);
                   setClouds([]);

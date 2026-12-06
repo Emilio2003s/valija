@@ -18,7 +18,8 @@ export const api = {
   removeFile: (index: number) => invoke<FileView[]>("remove_file", { index }),
   deviceCheck: () => invoke<Warning[]>("device_check"),
   lookup: (address: string) => invoke<MailboxView>("lookup", { address }),
-  send: (address: string, message: string, neutral: boolean) => invoke<{ codename: string; bytes: number }>("send", { address, message, neutral }),
+  send: (address: string, message: string, neutral: boolean, code: string, force: boolean) =>
+    invoke<{ codename: string; bytes: number }>("send", { address, message, neutral, code, force }),
   replies: (address: string, phrase: string) => invoke<string[]>("replies", { address, phrase }),
   codenameValid: (phrase: string) => invoke<boolean>("codename_valid", { phrase }),
   mailboxStatus: () => invoke<BoxStatus>("mailbox_status"),
