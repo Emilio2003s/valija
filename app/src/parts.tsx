@@ -17,9 +17,9 @@ export function Seal({ stamped, size = 120 }: { stamped: boolean; size?: number 
 }
 
 /** The codename, written on a luggage tag. */
-export function Tag({ phrase }: { phrase: string }) {
+export function Tag({ phrase, label }: { phrase: string; label: string }) {
   return (
-    <div className="tag" role="group">
+    <div className="tag" role="group" aria-label={label}>
       <span className="tag-eyelet" aria-hidden="true" />
       <ol className="tag-words">
         {phrase.split(" ").map((w, i) => (
@@ -31,7 +31,7 @@ export function Tag({ phrase }: { phrase: string }) {
 }
 
 /** Tor connection progress, reported by Arti while it bootstraps. */
-export function TorBar({ role, t }: { role: TorProgress["role"]; t: Strings }) {
+export function TorBar({ role, t, idle }: { role: TorProgress["role"]; t: Strings; idle: string }) {
   const [p, setP] = useState<TorProgress | null>(null);
   useEffect(() => {
     const un = onTor((x) => x.role === role && setP(x));
@@ -41,20 +41,24 @@ export function TorBar({ role, t }: { role: TorProgress["role"]; t: Strings }) {
   }, [role]);
   const pct = Math.round((p?.frac ?? 0) * 100);
   return (
-    <div className="torbar" role="status" aria-live="polite">
+    <div className="torbar">
       <div className="torbar-track">
         <div className="torbar-fill" style={{ width: `${Math.max(pct, 4)}%` }} />
       </div>
-      <span className="torbar-label">
-        {p?.blocked ? t.torBlocked : `${role === "mailbox" ? t.opening : t.connecting} ${pct}%`}
+      {/* Announce the state, not every percentage. */}
+      <div className="torbar-text">
+      <span className="torbar-label" role="status">
+        {p?.blocked ? t.torBlocked : p && p.frac < 1 ? `${role === "mailbox" ? t.opening : t.connecting}` : idle}
       </span>
+      <span className="torbar-pct" aria-hidden="true">{p && p.frac < 1 ? ` ${pct}%` : ""}</span>
+      </div>
     </div>
   );
 }
 
-export function Steps({ labels, at }: { labels: string[]; at: number }) {
+export function Steps({ labels, at, label }: { labels: string[]; at: number; label: string }) {
   return (
-    <ol className="steps" aria-label="progress">
+    <ol className="steps" aria-label={label}>
       {labels.map((l, i) => (
         <li key={l} className={i === at ? "is-now" : i < at ? "is-done" : ""} aria-current={i === at ? "step" : undefined}>
           <span className="steps-n">{i + 1}</span>

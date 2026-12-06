@@ -118,6 +118,7 @@ struct MailboxView {
 
 #[tauri::command]
 async fn lookup(address: String, app: AppHandle, st: State<'_, AppState>) -> Res<MailboxView> {
+    tor::normalize_address(&address).map_err(e)?; // fail before waiting for Tor
     let client = source_client(&app, &st).await?;
     let (s, host) = tor::open(&client, &address).await.map_err(e)?;
     let info = http::fetch_info(s, &host).await.map_err(e)?;
@@ -259,6 +260,8 @@ async fn mailbox_open(app: AppHandle, st: State<'_, AppState>) -> Res<String> {
         })
         .await
         {
+            // The service is down: forget the address so the interface stops saying "open".
+            *h.state::<AppState>().onion.lock().await = None;
             let _ = h.emit("mailbox-error", err.to_string());
         }
     });

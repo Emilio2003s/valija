@@ -5,6 +5,7 @@
   --ink: #15201b;
   --muted: #56635b;
   --line: #c9cfc4;
+  --field: #8a9488;
   --green: #1f4d3a;
   --green-ink: #f3f6f1;
   --wax: #a8261c;
@@ -24,7 +25,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 button, input, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.top :focus-visible { outline-color: var(--brass); }
+h1[tabindex="-1"]:focus { outline: none; }
 h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: -0.01em; margin: 0 0 0.4em; line-height: 1.15; }
 h1 { font-size: 30px; }
 h2 { font-size: 21px; }
@@ -40,6 +43,7 @@ p { margin: 0 0 0.75em; }
   padding: 14px 28px; background: var(--green); color: var(--green-ink);
   border-bottom: 4px solid var(--brass);
 }
+.wordmark:disabled { cursor: default; opacity: 0.7; }
 .wordmark {
   background: none; border: 0; cursor: pointer; padding: 0;
   font: 800 22px/1 var(--display); letter-spacing: 0.32em; color: inherit;
@@ -85,7 +89,7 @@ p { margin: 0 0 0.75em; }
 .help.block { display: block; margin-top: 2px; }
 .label { display: block; font-weight: 700; font-size: 14px; margin: 16px 0 6px; }
 .input {
-  width: 100%; padding: 11px 13px; border: 1.5px solid var(--line); border-radius: var(--r);
+  width: 100%; padding: 11px 13px; border: 1.5px solid var(--field); border-radius: var(--r);
   background: #fff; resize: vertical;
 }
 .input:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px rgb(31 77 58 / 0.15); }
@@ -167,13 +171,13 @@ p { margin: 0 0 0.75em; }
 }
 .tag-words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; counter-reset: w; }
 .tag-words li { font: 600 20px var(--mono); counter-increment: w; }
-.tag-words li::before { content: counter(w); font-size: 11px; color: #8a6d14; vertical-align: super; margin-right: 3px; }
+.tag-words li::before { content: counter(w); font-size: 12px; color: #6e5610; vertical-align: super; margin-right: 3px; }
 
 /* Tor progress */
 .torbar { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
 .torbar-track { height: 6px; background: var(--linen); border-radius: 99px; overflow: hidden; }
 .torbar-fill { height: 100%; background: var(--green); transition: width 0.4s; }
-.torbar-label { font-size: 14px; color: var(--muted); }
+.torbar-label { font-size: 14px; color: var(--muted); display: inline; }
 
 /* Receive */
 .published { margin-top: 6px; }
@@ -187,6 +191,11 @@ p { margin: 0 0 0.75em; }
 .replies li { white-space: pre-wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
 
 .error { color: var(--wax); font-weight: 700; margin-top: 14px; }
+.warn { color: var(--wax); }
+.danger-text { color: var(--wax); font-weight: 700; font-size: 14px; }
+.btn-danger { background: var(--wax); border-color: var(--wax); color: #fff; }
+.spacer { flex: 1; }
+.torbar-pct { font-size: 14px; color: var(--muted); }
 .note { color: var(--green); font-weight: 700; margin-top: 14px; }
 
 @media (max-width: 620px) {

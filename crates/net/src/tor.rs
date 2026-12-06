@@ -35,6 +35,9 @@ pub async fn connect(dir: &Path) -> anyhow::Result<Client> {
 
 /// Like [`connect`], reporting progress (0.0–1.0) and, if the connection looks
 /// blocked, a short explanation, so the interface can say what is happening.
+/// How long to wait for Tor before giving up.
+pub const BOOTSTRAP_LIMIT: std::time::Duration = std::time::Duration::from_secs(150);
+
 pub async fn connect_with_progress(dir: &Path, progress: impl Fn(f32, Option<String>) + Send + 'static) -> anyhow::Result<Client> {
     let client = TorClient::builder().config(config(dir)?).create_unbootstrapped()?;
     let mut events = client.bootstrap_events();
@@ -46,7 +49,11 @@ pub async fn connect_with_progress(dir: &Path, progress: impl Fn(f32, Option<Str
             }
         }
     });
-    let r = client.bootstrap().await.context("could not connect to the Tor network");
+    // Without a limit a blocked network would leave the interface waiting forever.
+    let r = match tokio::time::timeout(BOOTSTRAP_LIMIT, client.bootstrap()).await {
+        Ok(r) => r.context("could not connect to the Tor network"),
+        Err(_) => Err(anyhow::anyhow!("could not connect to the Tor network: timed out")),
+    };
     watcher.abort();
     r.map(|_| client)
 }

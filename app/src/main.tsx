@@ -6,6 +6,9 @@ import "@fontsource/atkinson-hyperlegible/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./styles.css";
 import App from "./App";
+import { initialLang } from "./i18n";
+
+document.documentElement.lang = initialLang();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
