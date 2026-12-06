@@ -1,0 +1,92 @@
+name: release
+# Runs when a version tag (v*) is pushed. Builds every binary in the open, publishes
+# SHA-256 sums and a signed build-provenance attestation for each file, so anyone can
+# check that a download was built by this workflow from this exact commit:
+#   gh attestation verify <file> --repo <owner>/sinrastro
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+
+jobs:
+  # Build jobs run npm and cargo install, so they get no signing rights. The
+  # attestations are made in the publish job, which runs no third-party build code.
+  desktop:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: windows-latest, name: windows-x64 }
+          - { os: macos-latest, name: macos-arm64, args: "--target aarch64-apple-darwin" }
+          - { os: macos-latest, name: macos-x64, args: "--target x86_64-apple-darwin" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - if: matrix.name == 'macos-x64'
+        run: rustup target add x86_64-apple-darwin
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - shell: bash
+        run: scripts/build-wasm.sh
+      - working-directory: app
+        shell: bash
+        run: |
+          npm ci
+          npx tauri build ${{ matrix.args }}
+      - name: Command-line tool
+        shell: bash
+        run: |
+          cargo build --locked --release -p sinrastro-cli ${{ matrix.args }}
+          mkdir -p out
+          bin=$(ls target/*/release/sinrastro target/release/sinrastro target/release/sinrastro.exe target/*/release/sinrastro.exe 2>/dev/null | head -1)
+          cp "$bin" "out/sinrastro-cli-${{ matrix.name }}$( [ "${{ runner.os }}" = Windows ] && echo .exe )"
+          find target -path '*/release/bundle/*' -type f \( -name '*.dmg' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \) -exec cp {} out/ \;
+          # Asset names without spaces, so GitHub does not rename them and SHA256SUMS still matches.
+          for f in out/*; do n="out/$(basename "$f" | tr ' ' '-')"; [ "$f" = "$n" ] || mv "$f" "$n"; done
+          ls -l out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "${{ matrix.name }}", path: out/* }
+
+  reproducible:
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      - run: scripts/reproducible-build.sh out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: reproducible, path: out/* }
+
+  publish:
+    needs: [desktop, reproducible]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: files, merge-multiple: true }
+      - run: cd files && rm -f SHA256SUMS && sha256sum * | tee SHA256SUMS
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with: { subject-path: "files/*" }
+      - name: Publish the release with the GitHub CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'NOTES'
+          Check a download before you open it:
+          `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify FILE --repo ${{ github.repository }}`.
+          On Linux, the command-line tool, WebAssembly core and extension rebuild byte for byte with `scripts/reproducible-build.sh`.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" files/* --title "Sin Rastro $GITHUB_REF_NAME" --notes-file notes.md
