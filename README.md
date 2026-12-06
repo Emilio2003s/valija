@@ -18,7 +18,7 @@ A una fuente casi nunca la delata el cifrado. La delata lo que rodea al envío: 
 
 **La redacción**
 1. Abre Valija → «Quiero recibir documentos» → pone el nombre que verán las fuentes y una frase de acceso.
-2. Pulsa «Abrir el buzón». En uno o dos minutos obtiene una **dirección** `.onion` y un **código de verificación** de 5 palabras.
+2. Pulsa «Publicar el buzón». En uno o dos minutos obtiene una **dirección** `.onion` y un **código de verificación** de 8 palabras.
 3. Publica los dos en su web y en sus redes.
 4. Lo que llega aparece en la bandeja. Lo abre con su frase de acceso, lo guarda en una carpeta y, si quiere, responde.
 
@@ -43,7 +43,7 @@ A una fuente casi nunca la delata el cifrado. La delata lo que rodea al envío: 
 | Tamaño | Paquetes rellenados a tamaños fijos (64 KiB × 4ᵏ) y marcos de tamaño exacto en la red. |
 | Limpieza | [Sin Rastro](https://github.com/Emilio2003s/sinrastro): metadatos de JPEG, PNG, WebP, GIF, PDF, Office, OpenDocument, MP4, MOV, M4A y MP3. |
 | Frase en clave | 7 palabras de la lista BIP-39 en español (77 bits) → Argon2id → clave de respuesta. |
-| Verificación | 5 palabras derivadas de la dirección onion y la clave del buzón. |
+| Verificación | 8 palabras (88 bits) derivadas de la dirección onion y la clave del buzón. |
 
 Lo que protege y lo que no, en lenguaje claro: **[THREAT-MODEL.md](THREAT-MODEL.md)**.
 
@@ -80,8 +80,15 @@ Herramienta de línea de comandos:
 valija buzon crear --dir mi-buzon --nombre "Redacción Ejemplo"
 valija buzon abrir --dir mi-buzon            # imprime DIRECCION y CODIGO
 valija enviar --a <direccion.onion> --codigo <codigo> --nombres-neutros informe.pdf foto.jpg
-valija respuestas --a <direccion.onion> --frase "siete palabras de tu frase en clave"
+valija respuestas --a <direccion.onion>      # pide la frase en clave sin mostrarla
+valija buzon leer --dir mi-buzon --salida recibidos
+valija buzon responder --dir mi-buzon --id <envio> --texto-archivo respuesta.txt
 ```
+
+- Sin `--codigo`, `enviar` muestra el código del buzón y pide confirmarlo escribiendo «si».
+- Los formatos que no se pueden limpiar (HEIC, TIFF, ZIP, texto…) no se envían sin `--forzar`, porque pueden llevar ubicación o autor.
+- Para que el mensaje o la frase no queden en el historial de la terminal, pásalos por archivo o por la entrada estándar: `--mensaje-archivo -`, `--frase-archivo -`.
+- El buzón acepta hasta 2 GiB en total y deja libre 1 GiB del disco; se cambia con `quota_mib` y `reserve_mib` en su `config.json`. `valija buzon borrar-respuestas --dir mi-buzon --dias 30` borra respuestas antiguas.
 
 ## Licencia
 

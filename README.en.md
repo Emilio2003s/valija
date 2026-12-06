@@ -18,7 +18,7 @@ Sources are rarely exposed by encryption. They are exposed by everything around 
 
 **The newsroom**
 1. Open Valija → "I want to receive documents" → enter the name sources will see and a passphrase.
-2. Click "Open the mailbox". In a minute or two you get an `.onion` **address** and a 5-word **verification code**.
+2. Click "Publish the mailbox". In a minute or two you get an `.onion` **address** and an 8-word **verification code**.
 3. Publish both on your website and social media.
 4. Submissions appear in the inbox. Unlock them with your passphrase, save them to a folder and, if you want, reply.
 
@@ -45,7 +45,7 @@ Screenshots show the Spanish interface; switch to English with the ES/EN control
 | Size | Packages padded to fixed sizes (64 KiB × 4ᵏ) and exact-size frames on the wire. |
 | Cleaning | [Sin Rastro](https://github.com/Emilio2003s/sinrastro): metadata in JPEG, PNG, WebP, GIF, PDF, Office, OpenDocument, MP4, MOV, M4A and MP3. |
 | Codename | 7 words from the Spanish BIP-39 list (77 bits) → Argon2id → reply key. |
-| Verification | 5 words derived from the onion address and the mailbox key. |
+| Verification | 8 words (88 bits) derived from the onion address and the mailbox key. |
 
 What it protects against and what it does not, in plain words: **[THREAT-MODEL.md](THREAT-MODEL.md)**.
 
@@ -82,8 +82,15 @@ Command-line tool (the commands are in Spanish, like the default interface):
 valija buzon crear --dir my-mailbox --nombre "Example Newsroom"   # create a mailbox
 valija buzon abrir --dir my-mailbox          # prints DIRECCION (address) and CODIGO (code)
 valija enviar --a <address.onion> --codigo <code> --nombres-neutros report.pdf photo.jpg
-valija respuestas --a <address.onion> --frase "the seven words of your codename"
+valija respuestas --a <address.onion>        # asks for the codename without echoing it
+valija buzon leer --dir my-mailbox --salida received
+valija buzon responder --dir my-mailbox --id <submission> --texto-archivo reply.txt
 ```
+
+- Without `--codigo`, `enviar` shows the mailbox code and asks you to confirm it by typing «si».
+- Formats that cannot be cleaned (HEIC, TIFF, ZIP, plain text…) are not sent without `--forzar`, because they may carry a location or an author.
+- To keep the message or the codename out of your shell history, pass them through a file or standard input: `--mensaje-archivo -`, `--frase-archivo -`.
+- A mailbox accepts up to 2 GiB in total and keeps 1 GiB of the disk free; change it with `quota_mib` and `reserve_mib` in its `config.json`. `valija buzon borrar-respuestas --dir my-mailbox --dias 30` deletes old replies.
 
 ## License
 
