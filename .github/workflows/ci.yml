@@ -2,9 +2,14 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: "17 6 * * 1" # weekly run of the real Tor test
 permissions: {}
+env:
+  # Sin Rastro commit this version of Valija was tested with. Update it together
+  # with any change that needs a newer cleaning engine.
+  SINRASTRO_REF: main
 
 # Valija reuses the cleaning engine of Sin Rastro. Both repositories are checked
 # out side by side, which is the layout the path dependency expects.
@@ -19,10 +24,10 @@ jobs:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-        with: { path: valija }
-      - uses: actions/checkout@v4
-        with: { repository: Emilio2003s/sinrastro, path: sinrastro }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { path: valija, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { repository: Emilio2003s/sinrastro, ref: "${{ env.SINRASTRO_REF }}", path: sinrastro, persist-credentials: false }
       - working-directory: valija
         run: cargo test --locked -p valija-core -p valija-net -p valija-cli
 
@@ -32,10 +37,10 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with: { path: valija }
-      - uses: actions/checkout@v4
-        with: { repository: Emilio2003s/sinrastro, path: sinrastro }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { path: valija, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { repository: Emilio2003s/sinrastro, ref: "${{ env.SINRASTRO_REF }}", path: sinrastro, persist-credentials: false }
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl
       - working-directory: valija
         run: cargo build --locked -p valija-cli && scripts/local-e2e.sh
@@ -44,13 +49,15 @@ jobs:
     name: end to end over the real Tor network
     permissions:
       contents: read
+    # Needs the live Tor network, so it runs weekly and on demand, not on every push.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with: { path: valija }
-      - uses: actions/checkout@v4
-        with: { repository: Emilio2003s/sinrastro, path: sinrastro }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { path: valija, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { repository: Emilio2003s/sinrastro, ref: "${{ env.SINRASTRO_REF }}", path: sinrastro, persist-credentials: false }
       - working-directory: valija
         run: cargo build --locked -p valija-cli && scripts/tor-e2e.sh
 
@@ -60,9 +67,9 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with: { path: valija }
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with: { path: valija, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
       - working-directory: valija/app
         run: npm ci && npm run build

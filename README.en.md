@@ -70,9 +70,19 @@ git clone https://github.com/Emilio2003s/sinrastro
 git clone https://github.com/Emilio2003s/valija
 cd valija
 cargo test -p valija-core -p valija-net -p valija-cli
+cargo build -p valija-cli                  # both test scripts use it
 scripts/local-e2e.sh                       # no Tor, seconds
 scripts/tor-e2e.sh                         # over the real Tor network, a few minutes
 cd app && npm ci && npx tauri build        # desktop app
+```
+
+Command-line tool (the commands are in Spanish, like the default interface):
+
+```bash
+valija buzon crear --dir my-mailbox --nombre "Example Newsroom"   # create a mailbox
+valija buzon abrir --dir my-mailbox          # prints DIRECCION (address) and CODIGO (code)
+valija enviar --a <address.onion> --codigo <code> --nombres-neutros report.pdf photo.jpg
+valija respuestas --a <address.onion> --frase "the seven words of your codename"
 ```
 
 ## License

@@ -68,6 +68,7 @@ git clone https://github.com/Emilio2003s/sinrastro
 git clone https://github.com/Emilio2003s/valija
 cd valija
 cargo test -p valija-core -p valija-net -p valija-cli
+cargo build -p valija-cli                  # lo usan los dos scripts de prueba
 scripts/local-e2e.sh                       # sin Tor, segundos
 scripts/tor-e2e.sh                         # por la red Tor real, unos minutos
 cd app && npm ci && npx tauri build        # app de escritorio
