@@ -10,13 +10,19 @@
   const T = es
     ? {
         cleaned: (n, f) => `Sin Rastro quitó ${n} ${n === 1 ? "dato" : "datos"} de ${f === 1 ? "tu archivo" : `${f} archivos`} antes de subir${f === 1 ? "lo" : "los"}.`,
-        big: "Sin Rastro: archivo demasiado grande, no se limpió.",
-        fail: "Sin Rastro no pudo limpiar este archivo. Revísalo antes de compartirlo.",
+        big: (f) => `Sin Rastro no limpió «${f}»: es demasiado grande. Se subió tal cual, con sus datos.`,
+        unsupported: (f) => `Sin Rastro no sabe limpiar «${f}» (tipo de archivo no compatible). Se subió tal cual: revísalo antes de compartirlo.`,
+        fail: (f) => `Sin Rastro no pudo limpiar «${f}». Se subió tal cual: revísalo antes de compartirlo.`,
+        leftover: (f) => `Sin Rastro limpió «${f}», pero quedan datos que no pudo quitar. Revísalo antes de compartirlo.`,
+        close: "Cerrar aviso",
       }
     : {
         cleaned: (n, f) => `Sin Rastro removed ${n} ${n === 1 ? "item" : "items"} from ${f === 1 ? "your file" : `${f} files`} before upload.`,
-        big: "Sin Rastro: file too large, not cleaned.",
-        fail: "Sin Rastro could not clean this file. Check it before sharing.",
+        big: (f) => `Sin Rastro did not clean "${f}": it is too large. It was uploaded as is, with its data.`,
+        unsupported: (f) => `Sin Rastro can't clean "${f}" (unsupported file type). It was uploaded as is: check it before sharing.`,
+        fail: (f) => `Sin Rastro could not clean "${f}". It was uploaded as is: check it before sharing.`,
+        leftover: (f) => `Sin Rastro cleaned "${f}", but some data could not be removed. Check it before sharing.`,
+        close: "Close notice",
       };
 
   api.storage?.local.get("enabled").then?.((v) => (enabled = v.enabled !== false));
@@ -32,11 +38,11 @@
   async function cleanFiles(files) {
     let removed = 0;
     let changed = 0;
-    let warn = null;
+    const warns = [];
     const out = [];
     for (const f of files) {
       if (f.size > MAX) {
-        warn = T.big;
+        warns.push(T.big(f.name));
         out.push(f);
         continue;
       }
@@ -46,14 +52,15 @@
         out.push(new File([fromB64(r.data)], f.name, { type: f.type, lastModified: Date.now() }));
         removed += r.removed;
         changed++;
-        if (r.leftover) warn = T.fail;
+        if (r.leftover) warns.push(T.leftover(f.name));
       } else {
-        if (r && !r.ok && r.error && r.error.code !== "unsupported") warn = T.fail;
+        // Nothing to remove is fine; anything else means the file goes up uncleaned: say so.
+        if (!r?.ok) warns.push(r?.error?.code === "unsupported" ? T.unsupported(f.name) : T.fail(f.name));
         out.push(f);
       }
     }
     if (changed) toast(T.cleaned(removed, changed));
-    if (warn) toast(warn, true);
+    warns.forEach((w) => toast(w, true));
     return { out, changed };
   }
 
@@ -108,7 +115,8 @@
     true,
   );
 
-  // A small notice in a shadow root, so page styles cannot touch it.
+  // A small notice in a shadow root, so page styles cannot touch it. Information fades
+  // after a few seconds; warnings stay until the person closes them.
   let host;
   function toast(text, warning = false) {
     if (!document.body) return;
@@ -117,15 +125,33 @@
       host.attachShadow({ mode: "open" }).innerHTML = `<style>
         div{position:fixed;right:16px;bottom:16px;z-index:2147483647;max-width:360px;display:grid;gap:8px;font:15px/1.4 system-ui,sans-serif}
         p{margin:0;padding:12px 14px;border-radius:8px;background:#fff;color:#111316;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);border-left:6px solid #1a2456}
-        p.w{border-left-color:#b8321c}
+        p.w{border-left-color:#b8321c;display:flex;gap:10px;align-items:flex-start}
+        p.w span{flex:1}
+        button{flex:none;border:0;background:none;font:22px/1 system-ui,sans-serif;color:#586174;cursor:pointer;padding:0 2px}
+        button:hover{color:#111316}
+        button:focus-visible{outline:3px solid #1a2456;outline-offset:2px}
         b{background:#ffe14d;padding:0 3px}
       </style><div></div>`;
       document.documentElement.appendChild(host);
     }
     const p = document.createElement("p");
-    p.textContent = text;
-    if (warning) p.className = "w";
     host.shadowRoot.querySelector("div").appendChild(p);
-    setTimeout(() => p.remove(), 6000);
+    if (warning) {
+      p.className = "w";
+      p.setAttribute("role", "alert");
+      const span = document.createElement("span");
+      span.textContent = text;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.textContent = "×";
+      close.setAttribute("aria-label", T.close);
+      close.addEventListener("click", () => p.remove());
+      p.append(span, close);
+    } else {
+      // Fill a live region that already exists, so screen readers announce it.
+      p.setAttribute("role", "status");
+      setTimeout(() => (p.textContent = text), 50);
+      setTimeout(() => p.remove(), 6000);
+    }
   }
 })();

@@ -79,6 +79,13 @@ try {
   await page.waitForFunction(() => window.got.length >= 1, null, { timeout: 20000 });
   const txt = (await page.evaluate(() => window.got))[0];
   check(Buffer.from(txt.bytes).toString() === "hola María", "unsupported files are passed through unchanged");
+  const alert = page.locator("sinrastro-notice p[role=alert]", { hasText: "notes.txt" });
+  await alert.waitFor({ timeout: 5000 }).catch(() => {});
+  check((await alert.count()) === 1, "a warning (role=alert) says the unsupported file was uploaded without cleaning");
+  await page.waitForTimeout(6500);
+  check((await alert.count()) === 1, "the warning stays on screen until closed");
+  await alert.locator("button").click();
+  check((await alert.count()) === 0, "the warning closes with its button");
 } finally {
   await ctx.close();
   server.close();

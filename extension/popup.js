@@ -1,5 +1,6 @@
 const api = globalThis.browser ?? globalThis.chrome;
 const es = navigator.language.toLowerCase().startsWith("es");
+document.documentElement.lang = es ? "es" : "en";
 const T = es
   ? {
       intro: "Limpia fotos y documentos en el momento de subirlos a cualquier web.",
